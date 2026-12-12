@@ -176,6 +176,8 @@ OK
 ## 5. 升级/回滚摘要
 
 - 升级：备份 → pull → `compat_check.py` → 测试 → `up-cas.sh`
+- 升级后的完整验证流程见 `UPGRADE.md`，一键脚本
+  `tools/verify-upgrade.sh <backend-image>`
 - 关闭 CAS：`TURBO_EA_CAS_ENABLED=false` + 重启 backend
 - 完全回滚：只用官方 `docker-compose.yml` 重建 backend/frontend
 - 无数据库迁移；本地用户和审计不丢

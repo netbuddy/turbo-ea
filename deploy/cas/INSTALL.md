@@ -47,6 +47,7 @@ turbo-ea-cas-2.201.2-r5/
       up-cas.sh                      # 启动脚本
       README.md                      # 英文快速说明（参考）
       INSTALL.md                     # 本手册副本
+      UPGRADE.md                     # 升级后的 CAS 验证流程
       src/                           # wrapper 源码
       config/
         docker-compose.cas.yml       # compose override
@@ -56,6 +57,7 @@ turbo-ea-cas-2.201.2-r5/
       tests/                         # 76 项单元/API/UI 测试 + E2E 脚本
       tools/
         probe.py                     # CAS 属性探针
+        verify-upgrade.sh            # 升级验证：compat_check + 76 项测试
         diagnostics-prototype.html   # 诊断页设计参考
         diagnostics-dashboard.png    # 实际诊断页截图
       simulator/                     # 可选：本地 CAS 仿真器（不含私钥）
@@ -611,6 +613,10 @@ docker run --rm \
 7. `./deploy/cas/up-cas.sh`；
 8. 看 `cas.config.loaded`，做一次 CAS 登录 + 登出；
 9. 保留旧包以便回滚。
+
+> 完整的升级后验证机制（四层检查、CI、检查表、失败处置）见
+> [`UPGRADE.md`](UPGRADE.md)；一键脚本是
+> [`tools/verify-upgrade.sh`](tools/verify-upgrade.sh)。
 
 > **从 r4 升级到 r5**：`TURBO_EA_CAS_SERVICE_URL` 已删除。删除 `cas.env` 中的
 > 该行，改为 `TURBO_EA_CAS_PUBLIC_URL=http://<TURBO_EA_HOST>`（只写 origin）；

@@ -88,9 +88,11 @@ deploy/cas/
   simulator/                    # CAS-1/CAS-2 simulator, certs, control API
   tools/
     probe.py                    # CAS attribute probe (masked by default)
+    verify-upgrade.sh           # upgrade verification: compat check + 76 tests
     architecture_gen.py         # design diagram generator
   design/                       # design set; start with 16-implementation-plan.md
   README.md
+  UPGRADE.md                    # post-upgrade CAS verification procedure
 
 .github/workflows/cas-tests.yml # independent CAS CI (unit + Postgres/simulator E2E)
 ```
@@ -218,6 +220,16 @@ docker run --rm -v "$PWD/deploy/cas:/opt/cas:ro" \
 ```
 
 ## Upgrade
+
+The full post-upgrade verification procedure is in [`UPGRADE.md`](UPGRADE.md).
+The one-command check is:
+
+```bash
+./deploy/cas/tools/verify-upgrade.sh ghcr.io/vincentmakes/turbo-ea/backend:<tag>
+```
+
+It runs the compatibility spike and the 76-test suite inside the target image,
+then checks the frontend nginx copy.
 
 1. Pull the new images with `TURBO_EA_TAG` pinned;
 2. run the wrapper self-check (it logs `cas.config.loaded` /
