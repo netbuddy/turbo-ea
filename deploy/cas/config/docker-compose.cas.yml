@@ -1,0 +1,71 @@
+# Turbo EA + CAS wrapper — compose override（只写增量，不复制整份 compose）。
+#
+# 用法：
+#   ./deploy/cas/up-cas.sh
+# 或：
+#   set -a; . deploy/cas/config/cas.env; set +a
+#   docker compose -f docker-compose.yml \
+#     -f deploy/cas/config/docker-compose.cas.yml up -d backend frontend
+#
+# 不写 image:，backend 继承基础 compose 的镜像（现网是 ghcr.1ms.run）。
+# 只改 command/env/volumes；db/edge 不动。
+# 所有部署相关值（IP/URL/tag）都来自 cas.env，不写死测试机地址。
+
+services:
+  backend:
+    command:
+      - uvicorn
+      - cas_boot:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --log-level
+      - info
+    environment:
+      PYTHONPATH: /opt/cas/src
+      TURBO_EA_CAS_ENABLED: "${TURBO_EA_CAS_ENABLED:-true}"
+
+      # CAS servers — these are CAS addresses, not Turbo EA settings.
+      CAS_LOGIN_URL: "${CAS_LOGIN_URL:?set CAS_LOGIN_URL}"
+      CAS_VALIDATE_URL: "${CAS_VALIDATE_URL:?set CAS_VALIDATE_URL}"
+      CAS_LOGOUT_URL: "${CAS_LOGOUT_URL:-}"
+
+      # The public origin the browser uses for Turbo EA (scheme://host[:port]).
+      # The callback path is fixed to /api/v1/auth/cas/login.html and the
+      # wrapper derives the full service URL from this origin.
+      TURBO_EA_CAS_PUBLIC_URL: "${TURBO_EA_CAS_PUBLIC_URL:-}"
+      # Fallback when TURBO_EA_CAS_PUBLIC_URL is unset (root .env value).
+      TURBO_EA_PUBLIC_URL: "${TURBO_EA_PUBLIC_URL:-}"
+
+      TURBO_EA_CAS_EMAIL_ATTRIBUTE: "${TURBO_EA_CAS_EMAIL_ATTRIBUTE:-EMAIL}"
+      TURBO_EA_CAS_LOGIN_ATTRIBUTE: "${TURBO_EA_CAS_LOGIN_ATTRIBUTE:-LOGON_ACCOUNT}"
+      TURBO_EA_CAS_NAME_ATTRIBUTE: "${TURBO_EA_CAS_NAME_ATTRIBUTE:-USER_NAME}"
+
+      # Required; comma-separated exact domains. EMAIL is the local-account key.
+      TURBO_EA_CAS_ALLOWED_DOMAINS: "${TURBO_EA_CAS_ALLOWED_DOMAINS:?set TURBO_EA_CAS_ALLOWED_DOMAINS}"
+
+      TURBO_EA_CAS_TIMEOUT: "${TURBO_EA_CAS_TIMEOUT:-10}"
+      TURBO_EA_CAS_STATE_TTL: "${TURBO_EA_CAS_STATE_TTL:-600}"
+      # true: service URL gets ?state=... (stronger CSRF binding). Set false if
+      # the CAS service registration requires an exact URL without a query.
+      TURBO_EA_CAS_STATE_IN_SERVICE: "${TURBO_EA_CAS_STATE_IN_SERVICE:-false}"
+      TURBO_EA_CAS_RATE_LIMIT: "${TURBO_EA_CAS_RATE_LIMIT:-20}"
+      # TURBO_EA_CAS_CA_BUNDLE: /opt/cas/ca/corp-ca.pem
+
+      TURBO_EA_CAS_LOG_DIR: "/app/data/logs/cas"
+      TURBO_EA_CAS_LOG_LEVEL: "${TURBO_EA_CAS_LOG_LEVEL:-INFO}"
+      # Debug only: write raw ticket and raw CAS response into cas.log.
+      # The diagnostics endpoint is admin/token-only; treat the log as secret.
+      TURBO_EA_CAS_LOG_RAW: "${TURBO_EA_CAS_LOG_RAW:-false}"
+      # Optional bearer header for /diagnostics; empty keeps it admin.events only.
+      TURBO_EA_CAS_DIAG_TOKEN: "${TURBO_EA_CAS_DIAG_TOKEN:-}"
+    volumes:
+      - ./deploy/cas:/opt/cas:ro
+      # The base compose already mounts backend_data:/app/data; the wrapper
+      # creates logs/cas there. Uncomment to mount a private CA file:
+      # - ./deploy/cas/ca:/opt/cas/ca:ro
+
+  frontend:
+    volumes:
+      - ./deploy/cas/config/frontend-nginx.conf:/etc/nginx/conf.d/default.conf:ro

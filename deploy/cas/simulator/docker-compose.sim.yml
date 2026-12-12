@@ -1,0 +1,29 @@
+# CAS-1/CAS-2 仿真器（仅测试）。
+
+services:
+  cas-sim:
+    # 目标机不能拉 Docker Hub 时，可设 SIM_IMAGE 为现有 backend 镜像。
+    image: ${SIM_IMAGE:-python:3.12-alpine}
+    command: ["python", "/app/cas_sim.py"]
+    ports:
+      - "10443:10443"   # CAS-1 HTTPS（浏览器）
+      - "27080:27080"   # CAS-2 HTTP（backend）
+    volumes:
+      - .:/app:ro
+      - ./certs:/certs:ro
+    environment:
+      SIM_CAS1_PORT: "10443"
+      SIM_CAS2_PORT: "27080"
+      # 必须与派生 service URL 完全一致（public origin + /api/v1/auth/cas/login.html）。
+      SIM_SERVICE_ALLOWLIST: "${SIM_SERVICE_ALLOWLIST:-http://localhost:8920/api/v1/auth/cas/login.html}"
+      SIM_TEST_API: "1"
+      SIM_CONTROL_TOKEN: "${SIM_CONTROL_TOKEN:-test-token}"
+    networks:
+      - turboea_default
+
+networks:
+  # 让 backend 容器能用 http://cas-sim:27080 访问 CAS-2。
+  # 项目名不是 turboea 时，用 TURBOEA_NETWORK 指定实际网络名。
+  turboea_default:
+    external: true
+    name: ${TURBOEA_NETWORK:-turboea_default}

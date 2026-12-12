@@ -1,0 +1,151 @@
+name: CAS Tests
+
+on:
+  pull_request:
+    paths:
+      - "deploy/cas/**"
+      - ".github/workflows/cas-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "deploy/cas/**"
+      - ".github/workflows/cas-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  unit:
+    name: CAS unit + simulator tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull official backend image
+        run: docker pull ghcr.io/vincentmakes/turbo-ea/backend:latest
+
+      - name: Run CAS tests in the official backend image
+        run: |
+          docker run --rm \
+            -v "$PWD/deploy/cas:/opt/cas:ro" \
+            ghcr.io/vincentmakes/turbo-ea/backend:latest \
+            python -m unittest discover -s /opt/cas/tests -t /opt/cas -v
+
+  e2e:
+    name: CAS login E2E (Postgres + simulator)
+    runs-on: ubuntu-latest
+    needs: unit
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: turboea
+          POSTGRES_PASSWORD: turboea
+          POSTGRES_DB: turboea
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U turboea -d turboea"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull images
+        run: |
+          docker pull ghcr.io/vincentmakes/turbo-ea/backend:latest
+          docker pull postgres:18-alpine
+
+      - name: Start CAS simulator
+        run: |
+          SIM_TOKEN="$(python3 -c 'import secrets; print(secrets.token_hex(16))')"
+          nohup python3 deploy/cas/simulator/cas_sim.py \
+            --no-tls \
+            --cas1-port 10443 \
+            --cas2-port 27080 \
+            --service-allowlist http://127.0.0.1:8000/api/v1/auth/cas/login.html \
+            --test-api \
+            --control-token "$SIM_TOKEN" \
+            > /tmp/cas-sim.log 2>&1 &
+          echo $! > /tmp/cas-sim.pid
+          for i in $(seq 1 30); do
+            if curl -fsS -H "X-Sim-Token: $SIM_TOKEN" http://127.0.0.1:27080/__sim__/health >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+
+      - name: Start backend wrapper
+        run: |
+          docker run -d --name cas-e2e --network host \
+            -e PYTHONPATH=/opt/cas/src \
+            -e POSTGRES_HOST=127.0.0.1 \
+            -e POSTGRES_PORT=5432 \
+            -e POSTGRES_DB=turboea \
+            -e POSTGRES_USER=turboea \
+            -e POSTGRES_PASSWORD=turboea \
+            -e SECRET_KEY="$(openssl rand -hex 32)" \
+            -e ENVIRONMENT=production \
+            -e CAS_LOGIN_URL=http://127.0.0.1:10443/sso/login \
+            -e CAS_VALIDATE_URL=http://127.0.0.1:27080/sso/p3/serviceValidate \
+            -e TURBO_EA_CAS_PUBLIC_URL=http://127.0.0.1:8000 \
+            -e TURBO_EA_CAS_STATE_IN_SERVICE=false \
+            -e TURBO_EA_CAS_ALLOWED_DOMAINS=example.com \
+            -e TURBO_EA_CAS_LOG_DIR=/tmp/caslogs \
+            -v "$PWD/deploy/cas:/opt/cas:ro" \
+            ghcr.io/vincentmakes/turbo-ea/backend:latest \
+            uvicorn cas_boot:app --host 0.0.0.0 --port 8000 --log-level info
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8000/api/health >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs cas-e2e
+          exit 1
+
+      - name: Run login E2E
+        run: python3 deploy/cas/tests/e2e_login.py
+
+      - name: Assert database writes
+        run: |
+          query() {
+            docker run --rm --network host -e PGPASSWORD=turboea postgres:18-alpine \
+              psql -h 127.0.0.1 -U turboea -d turboea -Atc "$1"
+          }
+          role=$(query "select role from users where email='alice@example.com'")
+          identity=$(query "select auth_provider || '|' || coalesce(sso_subject_id,'') from users where email='alice@example.com'")
+          users=$(query "select count(*) from users")
+          bob=$(query "select count(*) from users where email='bob@example.com'")
+          success=$(query "select count(*) from audit_log where action='auth.sso.succeeded' and details->'context'->>'account'='local'")
+          missing=$(query "select count(*) from audit_log where action='auth.sso.failed' and details->>'reason'='no_account'")
+          echo "role=$role identity=$identity users=$users bob=$bob success=$success missing=$missing"
+          test "$role" = "admin"
+          test "$identity" = "local|"
+          test "$users" = "1"
+          test "$bob" = "0"
+          test "$success" -ge 1
+          test "$missing" -ge 1
+
+      - name: Cleanup
+        if: always()
+        run: |
+          docker rm -f cas-e2e >/dev/null 2>&1 || true
+          if [ -f /tmp/cas-sim.pid ]; then kill "$(cat /tmp/cas-sim.pid)" >/dev/null 2>&1 || true; fi

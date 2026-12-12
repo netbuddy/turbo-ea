@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1080" viewBox="0 0 1600 1080" role="img" aria-labelledby="title desc">
+<title id="title">Turbo EA × KIAM CAS · 部署架构</title><desc id="desc">设计稿 v0.1  /  最小版目标架构  /  官方镜像不重建，扩展通过启动命令、只读挂载与环境变量加载</desc>
+<defs>
+<marker id="a172b4d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#172b4d"/></marker>
+<marker id="a2563eb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#2563eb"/></marker>
+<marker id="a087f8c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#087f8c"/></marker>
+<marker id="ab65b12" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#b65b12"/></marker>
+<marker id="a526579" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#526579"/></marker>
+</defs>
+<rect x="0" y="0" width="1600" height="1080" rx="0" fill="#f8fafc" stroke="#f8fafc" stroke-width="1.5"/>
+<text x="40" y="50" font-family="Noto Sans CJK SC, sans-serif" font-size="30" fill="#172b4d" font-weight="700" text-anchor="start">Turbo EA × KIAM CAS · 部署架构</text>
+<text x="40" y="84" font-family="Noto Sans CJK SC, sans-serif" font-size="17" fill="#526579" font-weight="400" text-anchor="start">设计稿 v0.1  /  最小版目标架构  /  官方镜像不重建，扩展通过启动命令、只读挂载与环境变量加载</text>
+<rect x="380" y="125" width="780" height="690" rx="16" fill="#eff6ff" stroke="#b7ccef" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="402" y="158" font-family="Noto Sans CJK SC, sans-serif" font-size="20" fill="#2563eb" font-weight="700" text-anchor="start">Turbo EA 部署边界</text>
+<text x="402" y="185" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">edge / frontend / backend / db：四个容器</text>
+<rect x="1190" y="125" width="370" height="690" rx="16" fill="#fff8ef" stroke="#e5bc93" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="1210" y="158" font-family="Noto Sans CJK SC, sans-serif" font-size="20" fill="#b65b12" font-weight="700" text-anchor="start">外部身份系统 · KIAM</text>
+<rect x="40" y="265" width="280" height="250" rx="12" fill="white" stroke="#2563eb" stroke-width="1.5"/>
+<text x="60" y="298" font-family="Noto Sans CJK SC, sans-serif" font-size="21" fill="#2563eb" font-weight="700" text-anchor="start">浏览器 / React SPA</text>
+<text x="60" y="330" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">SPA 下载后在用户电脑运行</text>
+<text x="60" y="357" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">页面导航 → edge</text>
+<text x="60" y="384" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">API 请求 → edge → backend</text>
+<text x="60" y="411" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">携带一次性 ST 回到应用</text>
+<text x="60" y="438" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">保存应用 JWT 与 marker</text>
+<rect x="420" y="265" width="240" height="170" rx="12" fill="white" stroke="#172b4d" stroke-width="1.5"/>
+<text x="440" y="298" font-family="Noto Sans CJK SC, sans-serif" font-size="21" fill="#172b4d" font-weight="700" text-anchor="start">edge nginx</text>
+<text x="440" y="330" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">唯一对外入口</text>
+<text x="440" y="357" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">页面 → frontend</text>
+<text x="440" y="384" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">/api/* → backend</text>
+<rect x="760" y="220" width="360" height="180" rx="12" fill="#f0fdfa" stroke="#087f8c" stroke-width="1.5"/>
+<text x="780" y="253" font-family="Noto Sans CJK SC, sans-serif" font-size="21" fill="#087f8c" font-weight="700" text-anchor="start">frontend nginx :8080</text>
+<text x="1102" y="251" font-family="Noto Sans CJK SC, sans-serif" font-size="21" fill="#b65b12" font-weight="700" text-anchor="end">Δ</text>
+<text x="780" y="285" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">静态文件：HTML / JS / CSS</text>
+<text x="780" y="312" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">Δ 挂载 frontend-nginx.conf</text>
+<text x="780" y="339" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">无 marker → 302 到 CAS 路由</text>
+<text x="780" y="366" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">有 marker → 返回 SPA</text>
+<rect x="760" y="510" width="360" height="265" rx="12" fill="white" stroke="#2563eb" stroke-width="1.5"/>
+<text x="780" y="543" font-family="Noto Sans CJK SC, sans-serif" font-size="21" fill="#2563eb" font-weight="700" text-anchor="start">backend :8000</text>
+<text x="1102" y="541" font-family="Noto Sans CJK SC, sans-serif" font-size="21" fill="#b65b12" font-weight="700" text-anchor="end">Δ</text>
+<text x="780" y="575" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">Δ 启动入口 cas_boot:app</text>
+<text x="780" y="602" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">Δ /opt/cas:ro + CAS 环境变量</text>
+<text x="780" y="629" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">Δ GET /api/v1/auth/cas</text>
+<text x="780" y="656" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">    无 ticket → 302 CAS-1</text>
+<text x="780" y="683" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">    有 ticket → CAS-2 校验</text>
+<text x="780" y="710" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">复用：本地用户 / 角色 / JWT / 审计</text>
+<text x="780" y="737" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">Δ marker 补丁 + 登出 URL</text>
+<rect x="420" y="610" width="240" height="165" rx="12" fill="white" stroke="#172b4d" stroke-width="1.5"/>
+<text x="440" y="643" font-family="Noto Sans CJK SC, sans-serif" font-size="21" fill="#172b4d" font-weight="700" text-anchor="start">PostgreSQL</text>
+<text x="440" y="675" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">users / roles</text>
+<text x="440" y="702" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">邀请 / 审计 / 业务数据</text>
+<text x="440" y="729" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">最小版不新增表</text>
+<rect x="1220" y="220" width="310" height="180" rx="12" fill="white" stroke="#b65b12" stroke-width="1.5"/>
+<text x="1240" y="253" font-family="Noto Sans CJK SC, sans-serif" font-size="21" fill="#b65b12" font-weight="700" text-anchor="start">CAS-1 · 登录 / 签发</text>
+<text x="1240" y="285" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">浏览器访问 · HTTPS :10443</text>
+<text x="1240" y="312" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">/sso/login · 指纹认证</text>
+<text x="1240" y="339" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">签发 ST；维护 CAS TGC</text>
+<text x="1240" y="366" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">/sso/logout · 应用主动登出</text>
+<rect x="1220" y="510" width="310" height="155" rx="12" fill="white" stroke="#b65b12" stroke-width="1.5"/>
+<text x="1240" y="543" font-family="Noto Sans CJK SC, sans-serif" font-size="21" fill="#b65b12" font-weight="700" text-anchor="start">CAS-2 · 校验 / 属性</text>
+<text x="1240" y="575" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">backend 访问 · 内网 :27080</text>
+<text x="1240" y="602" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">/sso/p3/serviceValidate</text>
+<text x="1240" y="629" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">校验 ST + service → attributes</text>
+<polyline points="320,345 420,345" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#a2563eb)"/>
+<text x="369" y="331" font-family="Noto Sans CJK SC, sans-serif" font-size="15" fill="#2563eb" font-weight="400" text-anchor="middle">HTTPS</text>
+<polyline points="660,285 710,285 710,265 760,265" fill="none" stroke="#087f8c" stroke-width="2" marker-end="url(#a087f8c)"/>
+<text x="710" y="245" font-family="Noto Sans CJK SC, sans-serif" font-size="15" fill="#087f8c" font-weight="400" text-anchor="middle">页面 / 静态资源</text>
+<polyline points="660,390 700,390 700,555 760,555" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#a2563eb)"/>
+<text x="713" y="471" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#2563eb" font-weight="400" text-anchor="start">/api/*</text>
+<polyline points="760,690 660,690" fill="none" stroke="#172b4d" stroke-width="2" marker-end="url(#a172b4d)"/>
+<text x="710" y="677" font-family="Noto Sans CJK SC, sans-serif" font-size="15" fill="#526579" font-weight="400" text-anchor="middle">ORM</text>
+<polyline points="1120,570 1220,570" fill="none" stroke="#b65b12" stroke-width="2" marker-end="url(#ab65b12)"/>
+<text x="1170" y="549" font-family="Noto Sans CJK SC, sans-serif" font-size="14" fill="#b65b12" font-weight="400" text-anchor="middle">ST + service</text>
+<polyline points="1220,623 1120,623" fill="none" stroke="#b65b12" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#ab65b12)"/>
+<text x="1170" y="648" font-family="Noto Sans CJK SC, sans-serif" font-size="14" fill="#b65b12" font-weight="400" text-anchor="middle">用户属性</text>
+<polyline points="180,265 180,115 1175,115 1175,200 1375,200 1375,220" fill="none" stroke="#b65b12" stroke-width="2" marker-end="url(#ab65b12)"/>
+<text x="800" y="108" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#b65b12" font-weight="400" text-anchor="middle">浏览器 ↔ CAS-1：登录 / TGC；302 回 service?ticket=ST（由浏览器携带）</text>
+<polyline points="1375,400 1375,510" fill="none" stroke="#b65b12" stroke-width="2" stroke-dasharray="6 5"/>
+<text x="1390" y="442" font-family="Noto Sans CJK SC, sans-serif" font-size="15" fill="#b65b12" font-weight="400" text-anchor="start">共享票据登记表</text>
+<text x="1390" y="467" font-family="Noto Sans CJK SC, sans-serif" font-size="15" fill="#b65b12" font-weight="400" text-anchor="start">及用户数据</text>
+<text x="1210" y="720" font-family="Noto Sans CJK SC, sans-serif" font-size="17" fill="#b65b12" font-weight="700" text-anchor="start">前提：两入口须认可同一张 ST</text>
+<text x="1210" y="751" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">共享机制与协议须现场确认</text>
+<text x="402" y="799" font-family="Noto Sans CJK SC, sans-serif" font-size="15" fill="#526579" font-weight="400" text-anchor="start">实线 → 请求 / 调用    虚线 → 响应或共享依赖    Δ  容器运行时扩展</text>
+<rect x="40" y="550" width="280" height="265" rx="12" fill="white" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="60" y="583" font-family="Noto Sans CJK SC, sans-serif" font-size="20" fill="#172b4d" font-weight="700" text-anchor="start">读图要点</text>
+<text x="60" y="618" font-family="Noto Sans CJK SC, sans-serif" font-size="17" fill="#526579" font-weight="400" text-anchor="start">frontend 不调用 backend</text>
+<text x="60" y="647" font-family="Noto Sans CJK SC, sans-serif" font-size="17" fill="#526579" font-weight="400" text-anchor="start">302 由浏览器继续导航</text>
+<text x="60" y="676" font-family="Noto Sans CJK SC, sans-serif" font-size="17" fill="#526579" font-weight="400" text-anchor="start">wrapper 与原 app 同进程</text>
+<text x="60" y="705" font-family="Noto Sans CJK SC, sans-serif" font-size="17" fill="#526579" font-weight="400" text-anchor="start">不是新增 CAS 容器</text>
+<text x="60" y="734" font-family="Noto Sans CJK SC, sans-serif" font-size="17" fill="#526579" font-weight="400" text-anchor="start">API 仍由 JWT + RBAC 鉴权</text>
+<text x="60" y="763" font-family="Noto Sans CJK SC, sans-serif" font-size="17" fill="#526579" font-weight="400" text-anchor="start">marker 仅控制页面跳转</text>
+<rect x="40" y="845" width="740" height="190" rx="12" fill="white" stroke="#2563eb" stroke-width="1.5"/>
+<text x="60" y="878" font-family="Noto Sans CJK SC, sans-serif" font-size="21" fill="#2563eb" font-weight="700" text-anchor="start">固定 service = Turbo EA 自己的回调地址</text>
+<text x="60" y="910" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">https://turbo-ea.example.com/api/v1/auth/cas</text>
+<text x="60" y="937" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">CAS-1 登录和 CAS-2 校验使用完全相同的 service 字符串</text>
+<text x="60" y="964" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">next 用服务端 state entry 保存，不拼进 service</text>
+<text x="60" y="991" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">CAS 只按邮箱匹配本地账号；未知用户回 /login，不自动建号</text>
+<rect x="810" y="845" width="750" height="190" rx="12" fill="white" stroke="#172b4d" stroke-width="1.5"/>
+<text x="830" y="878" font-family="Noto Sans CJK SC, sans-serif" font-size="21" fill="#172b4d" font-weight="700" text-anchor="start">会话与范围</text>
+<text x="830" y="910" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">access_token：Path=/api，真正的应用 JWT；marker：Path=/，仅 UX</text>
+<text x="830" y="937" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">TGC 仅属于 CAS 域；ST 一次性，不作为应用会话</text>
+<text x="830" y="964" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">本期：应用登出清 JWT + marker，再跳 CAS-1 /sso/logout</text>
+<text x="830" y="991" font-family="Noto Sans CJK SC, sans-serif" font-size="16" fill="#526579" font-weight="400" text-anchor="start">二期：CAS 反向 SLO；门户 / 嵌入图与 MCP 继续依赖 OIDC</text>
+</svg>

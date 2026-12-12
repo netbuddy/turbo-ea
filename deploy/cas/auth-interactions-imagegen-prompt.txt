@@ -1,0 +1,62 @@
+Use case: infographic-diagram
+Create a NEW high-resolution Chinese technical infographic. This replaces an inadequate architecture overview. Primary goal is to make user authentication interactions between browser, edge nginx, frontend nginx, backend COMPLETELY unambiguous. Favor explicit message routing over decorative illustration. Large portrait educational poster, 2:3 aspect ratio, crisp beautiful simplified Chinese, white/ivory background, navy headers, blue original interactions, amber added CAS behavior, green reused auth core. Strong whitespace and excellent typography. NO tiny paragraphs. It is a TARGET DESIGN, not implementation status.
+
+Title: "认证请求到底经过谁？"
+Subtitle: "Turbo EA 原有登录与 CAS 接入：逐跳看清浏览器、两层 nginx 与 backend"
+Small status "目标设计 · 最小版"
+
+Use TWO stacked sequence-diagram panels, with IDENTICAL fixed-position vertical swimlanes in both panels, and a compact third panel for implementation. Exact lane order left to right:
+"浏览器 / SPA" | "edge nginx" | "frontend nginx" | "backend" | "KIAM CAS"
+Browser lane softly blue. edge lane gray. frontend lane teal. backend lane blue. CAS lane amber. Each actor has a large clearly readable header, narrow pale background column and dashed vertical lifeline. Edge must be a real visible actor, never omitted, never only a footnote. Both nginx roles must be distinct.
+
+Top small role strip four concise cards:
+"浏览器：运行 SPA、发页面与 API 请求"
+"edge：按路径转发，不认证"
+"frontend nginx：发静态文件；CAS 模式检查 marker"
+"backend：校验身份、签 JWT、执行 RBAC"
+
+PANEL A title "01 原有登录：页面先加载，SPA 再询问登录状态"
+Draw a clean sequence, time downwards, straight horizontal directional arrows with EVERY hop of app requests and responses visible. Use grouped rows with small step numbers. Arrows must originate and terminate at exact appropriate actor lifelines; no frontend-backend direct arrow.
+A1 browser -> edge "GET /inventory"; edge -> frontend same row "页面请求".
+A2 frontend -> edge "HTML / JS / CSS"; edge -> browser same row "返回 SPA"; note in browser lane "SPA 开始运行".
+A3 browser -> edge "GET /api/v1/auth/me"; edge -> backend same row "转发 API".
+A4 backend -> edge "401 未登录"; edge -> browser "401"; browser lane note "显示登录页".
+A5 browser -> edge "POST /api/v1/auth/login"; edge -> backend "校验密码"; use local password as concrete example, small bracket note "也保留 OIDC / 可信代理入口".
+A6 backend self-call large small green box "原有用户 / 角色 / 审计 → _issue_session".
+A7 backend -> edge "Set-Cookie: access_token"; edge -> browser "应用 JWT".
+A8 browser -> edge "GET /api/v1/auth/me + JWT"; edge -> backend "验证 JWT / 用户 / 权限".
+A9 backend -> edge "200 用户与权限"; edge -> browser "200"; browser note "进入应用".
+CAS lane gray note "原流程不依赖 CAS". A7 response Set-Cookie is NOT initiated by edge; backend originates.
+
+PANEL B dominant title "02 CAS 登录：frontend 只引导跳转，真正登录仍在 backend"
+Same five columns as above; backend header "backend + CAS wrapper"; external CAS column split internally into two small sublabels CAS-1 / CAS-2, clearly assigned to requests.
+B1 browser -> edge "GET /inventory"; edge -> frontend "页面请求".
+B2 frontend self note amber "检查 turboea_signed_in：不存在".
+B3 frontend -> edge "302 /api/v1/auth/cas?next=/inventory"; edge -> browser "302"; make annotation "302 是响应：浏览器收到后重新请求".
+B4 browser -> edge "GET /api/v1/auth/cas?next=…"; edge -> backend "转发 API（不经过 frontend）".
+B5 backend -> edge "保存 cas_next；302 CAS-1"; edge -> browser "302".
+B6 browser -> CAS-1 direct long amber arrow "访问 /sso/login；指纹认证"; MUST visibly pass across lifelines without stopping, no edge hop for external CAS.
+B7 CAS-1 -> browser "302 固定 service?ticket=ST"; annotation "ST 由浏览器带回，CAS 不直接调用应用".
+B8 browser -> edge "GET /api/v1/auth/cas?ticket=ST"; edge -> backend "回调 API（绕过 frontend）".
+B9 backend -> CAS-2 "serviceValidate：ST + 同一 service"; CAS-2 -> backend response next row "校验成功，返回用户属性".
+B10 backend self green note "复用找 / 建用户、角色、审计、_issue_session".
+B11 backend -> edge "Set-Cookie: JWT + marker；302 原页面"; edge -> browser "Cookie + 302".
+B12 browser -> edge "GET /inventory（带 marker）"; edge -> frontend "marker 存在，返回 SPA".
+B13 frontend -> edge "HTML / JS"; edge -> browser "运行 SPA".
+B14 browser -> edge "GET /api/v1/auth/me + JWT"; edge -> backend "原有 JWT / RBAC 校验"; response backend -> edge -> browser "200 用户与权限".
+Use sensible vertical spacing. No skipped edge on an application response. On external CAS calls external arrows are direct. A clear amber bracket by CAS lane "CAS-1 签发 ST；CAS-2 校验 ST；共享票据须确认".
+No direct link between frontend and backend. No edge authenticating users. No marker treated as actual authentication. No redirect implies nginx server makes the next HTTP request.
+Concise boxed readout below B:
+"浏览器访问页面时：marker Path=/ → frontend 看得见"
+"浏览器调用 API 时：access_token Path=/api → backend 校验 JWT"
+"伪造 marker 只能加载页面，不能通过 API 鉴权"
+"service 是应用自己的固定回调地址，不是 CAS 地址"
+
+PANEL C bottom compact title "03 结构如何保留"
+Three compact cards:
+"edge 不变" / "仍然只做 / 与 /api/* 路由"
+"frontend 镜像不重建" / "只读挂载 nginx 配置" / "新增 marker 检查与 302；保留豁免路径"
+"backend 镜像不重建" / "挂载 /opt/cas，启动 cas_boot:app" / "加载 from app.main import app" / "新增 CAS 路由；包装 Cookie；复用原有内核"
+Small last line "原有本地 / OIDC / 代理登录保留 · 最小版无新表 · 反向 SLO 属于二期"
+
+CRITICAL: Art quality and readability must be excellent. This is a sequence chart, NOT a generic box-flow diagram. Explicit arrowheads and clear endpoint alignment. User should immediately distinguish frontend static web server from SPA in browser, and edge from frontend's own nginx. Expand vertical canvas to fit readable text rather than condensing. Keep labels concise, prefer short labels, retain required identifiers. Render precise readable Chinese and English.

@@ -1,0 +1,69 @@
+Use case: infographic-diagram
+Asset type: NEW standalone Chinese educational companion poster for Turbo EA CAS architecture docs. Do not edit previous images. Create a beautifully clear, high resolution portrait infographic, about 2:3 ratio. Expert editorial information design, readable simplified Chinese, large text, strong hierarchy, ivory white background, navy headings, blue for browser/application, green for verified identity/backend, amber for CAS, teal for cookies. Accurate conceptual illustrations, generous whitespace, no tiny dense prose, no decorative 3D. Main goal: a beginner can understand the explanation without reading prior chat. Use 5 numbered chapters arranged vertically with sufficient room, final fixed-service chapter gets substantial space.
+
+Title exact "登录之后，浏览器如何证明“我是谁”？"
+Subtitle "补充理解：A3 的触发、JWT 与 Cookie，以及 CAS 的固定 service"
+Small label "Turbo EA · 认证机制解说"
+
+CHAPTER 01 "A1 是人打开页面，A3 是 SPA 自动请求"
+Show a 4 node visual pipeline:
+"人输入 /inventory" -> "浏览器下载 HTML / JS" -> "浏览器执行 JS，启动 SPA" -> "SPA 自动 GET /api/v1/auth/me".
+Small badges A1 under first, A2 under second, A3 under last. Branch last node into "200：进入应用" and "401：显示登录页".
+Explicit caption "frontend nginx 交付代码；代码在浏览器运行。A3 不需要再次点击，也不是 nginx 发起。"
+
+CHAPTER 02 "JWT 是凭证，Cookie 是保存与携带凭证的机制"
+Central conceptual cutaway: Browser cookie jar labeled "Cookie：access_token" containing a credential card "值 = 一整串 JWT". Beside it show JWT three connected colored segments "Header.Payload.Signature". Three brief captions "算法说明" "用户 ID / 签发时间 / 过期时间" "后端密钥生成的签名".
+A backend signing stamp and tamper check visual: "登录验证成功 → backend 签发 JWT" and "改写内容 → 签名不匹配 → 拒绝".
+Required note "签名防篡改，不等于加密；JWT 内容通常可解码，不能放密码。"
+Small secondary note "JWT 可通过其他方式发送；Cookie 也能存其他数据，二者不是同一种东西。"
+No private key exposure; this project uses HS256 SECRET_KEY, mention modest small label "本方案：HS256 / SECRET_KEY" if room.
+
+CHAPTER 03 "后端发 Cookie，浏览器自动带回 JWT"
+A compact precise request-response sequence with 3 visible actors "浏览器 / SPA" | "edge nginx" | "backend". Every app request/response has edge hop; frontend is absent because API goes directly from edge to backend. Steps:
+1 browser -> edge -> backend "密码验证，或 CAS 验票成功"
+2 backend -> edge -> browser "Set-Cookie: access_token=JWT"
+3 browser self note "保存 Cookie"
+4 browser -> edge -> backend "GET /api/v1/auth/me" plus clearly shown header "Cookie: access_token=JWT"
+5 backend self "校验签名 / exp / 用户状态，再检查权限"
+6 backend -> edge -> browser "200 用户 / 权限；失败则 401"
+Caption "SPA 发起请求；同源请求的 Cookie 由浏览器按规则自动附带。"
+Small distinct protection flags row:
+"HttpOnly：JS 不能直接读取，浏览器仍可发送"
+"Secure：仅 HTTPS"
+"SameSite：限制部分跨站携带"
+"过期：Cookie 保留时间与 JWT exp 分别生效"
+Small authorization explanation "JWT 帮助识别请求者；RBAC 决定能做什么。有效 JWT ≠ 所有操作都获准。"
+Small lifecycle note "JWT 可不依赖会话表，但仍可查询用户 / 权限；清 Cookie 不等于立即撤销所有 JWT。"
+
+CHAPTER 04 "为什么需要两份 Cookie？"
+Make TWO big side-by-side path cards, visibly distinct:
+LEFT "页面请求 /inventory" then clear flow "浏览器 → edge → frontend nginx".
+Cookie badge "turboea_signed_in · Path=/".
+Purpose "marker：有则返回 SPA；无则 302 引导 CAS".
+RIGHT "API 请求 /api/v1/auth/me" then "浏览器 → edge → backend".
+Cookie badge "access_token=JWT · Path=/api".
+Purpose "backend 验证 JWT，并执行权限检查".
+Required cross-panel note "access_token 不随 /inventory 请求发送；因此 frontend 用额外 marker 判断是否引导登录。"
+Required prominent warning "伪造 marker 只能加载页面，不能通过 API 鉴权。"
+No direct frontend-backend line. Browser in both requests is the actor.
+
+CHAPTER 05 dominant bottom "“固定 service”到底固定什么？"
+Show three addresses as three large distinct destination cards:
+1 "登录地址：CAS-1" / "https://cas.example.com/sso/login" / "浏览器去这里认证"
+2 "校验地址：CAS-2" / "https://cas-internal.example.com/sso/p3/serviceValidate" / "backend 去这里验票"
+3 highlighted "service：Turbo EA 自己的回调地址" / "https://ea.example.com/api/v1/auth/cas" / "在 CAS 登记；登录与验票使用同一个精确字符串"
+These are illustrative example addresses, small label "地址均为示例". Display long addresses across full width if necessary for legibility. Do not use same host for service and CAS, avoid confusion.
+Then a numbered short 4 step flow:
+"① 原页面 /inventory → cas_next=/inventory"
+"② 跳 CAS-1：service=固定回调地址"
+"③ CAS-1：302 固定回调地址?ticket=ST"
+"④ backend 向 CAS-2：ticket=ST + 相同 service"
+Endpoint after validation "验票成功 → 找 / 建用户 → 签发 JWT + marker → 读取 cas_next → 返回 /inventory".
+A small browser icon on step3 label "由浏览器执行回跳".
+Required concise exact conceptual note "固定的是回调入口；每次 ticket 可变，用户要去的页面也可变。"
+Required note "cas_next 用短时 Cookie 保存原页面，不把 next 拼进 service；原页面只允许本站路径。"
+Required note "ST 一次性、绑定 service；登录与校验的 service 不一致，CAS 应拒绝。"
+Final footer synthesis "CAS ST 用于一次身份交接；Turbo EA JWT 承接应用会话；Cookie 负责浏览器保存与自动携带。"
+Small boundary "CAS TGC 属于 CAS 域；应用后续请求无需逐次向 CAS 验票。"
+
+Constraints: Prioritize legibility and clear grouping. Each heading appears once. Avoid overloading with code, use illustrated relationships and short precise labels. Exact endpoints and identifiers must be spelled correctly, do not confuse JWT signature with encryption, do not imply Cookie is the authentication validator, do not confuse marker with JWT, do not imply service is CAS host or original requested page. Clearly show fixed service and variable original page via cas_next. Include all five chapters and their core ideas. Exceptionally polished instructional graphic, coherent visual grammar.

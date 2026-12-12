@@ -1,0 +1,37 @@
+Use case: infographic-diagram
+Asset type: A polished Chinese architecture explanatory poster for an engineering design document. Create a brand NEW image, independent of previous diagrams.
+Primary request: Explain BOTH the original Turbo EA login and how a CAS login is added without rebuilding official images or changing existing application source structure. This is a proposed design, not implemented software.
+Style: outstanding editorial technical illustration, precise infographic, warm ivory paper, deep midnight navy typography, restrained cobalt for original system, saturated amber for new CAS adapter, jade for reused abilities. Large crisp simplified-Chinese typography. Sophisticated tiny browser, fingerprint, container and cookie pictograms, clean orthogonal arrows, generous breathing room. No decorative 3D, no spaghetti arrows, no microscopic tables. Large high resolution landscape poster, approximately 3:2. Design to be read from top to bottom in THREE generous horizontal chapters, each with a strong visual story. A coherent repeated visual motif: amber adapter joining an existing blue pipeline into an unchanged jade engine. The entire concept should be understandable at a glance and technically meaningful upon reading.
+
+Title exact: "Turbo EA 如何接入 CAS"
+Subtitle exact: "新增身份入口，复用原有用户、权限与会话"
+Small status label: "目标设计 · 最小版"
+
+Chapter 1 title: "01 原来：先加载应用，再完成登录"
+A left to right 5-step blue flow with numbered circles and concise labels:
+"打开页面" → "加载 SPA" → "/api/v1/auth/me" → "401 · 显示登录页" → "选择登录方式".
+Below login-choice node show three compact branches "本地密码" "OIDC SSO" "可信代理". All branches converge into a SINGLE conspicuous jade core box "原有认证与会话能力". Inside core only short labels "用户 / 邀请 / 角色" "审计 / _issue_session". Output arrow to a cookie marked "Turbo EA JWT", then endpoint "200 · 进入应用". Original identity checks vary: local password checked by backend, OIDC by IdP, trusted proxy by upstream gateway. Do not suggest all three are password login or CAS.
+
+Chapter 2 title: "02 加上 CAS：在 SPA 加载前引导认证"
+This is dominant central diagram, most space. Show 6 numbered steps in a clear amber path, with ONE shared reused jade core at end. Layout two rows if needed to ensure zero crossing:
+1 "访问 /inventory" browser requests page via edge to frontend nginx.
+2 "无 marker → 302" frontend nginx redirects browser to "/api/v1/auth/cas".
+3 "无 ticket → 跳 CAS-1" backend wrapper gives browser 302, saves cas_next.
+4 "CAS-1 · 指纹认证" browser alone accesses CAS-1; "签发一次性 ST" and browser carries ST back to same app endpoint.
+5 "CAS-2 · 后端验票" backend alone accesses CAS-2 using "ST + 固定 service"; return "可信用户属性".
+6 Arrow "复用原有能力" to SAME-looking jade core labeled "找 / 建用户 → 角色 / 审计 → _issue_session"; output "JWT + marker" then "返回原页面 → SPA /auth/me → 200".
+Make arrows explicit around the browser in CAS interaction: CAS-1 sends ST via browser to wrapper, wrapper calls CAS-2; NEVER CAS-1 directly logging into backend or frontend calling backend.
+Group CAS-1 and CAS-2 within external system outline named "KIAM CAS". Dashed shared connection label "共享票据登记表 / 用户数据（待现场确认）".
+Label app callback full path "/api/v1/auth/cas" ONCE clearly, two branches indicated "无 ticket：跳转" and "有 ticket：校验". Exact note "service 是 Turbo EA 的固定回调地址；签发与校验必须一致". Keep detailed URLs omitted to avoid clutter.
+A helpful small readable strip explicitly says "页面与 API 均经 edge 转发；SPA 在浏览器运行；frontend nginx 不调用 backend".
+Ensure existing original three login routes remain as blue miniature feed-in branches to reused core, to visually show additive design.
+
+Chapter 3 title: "03 怎么接入：扩展容器运行方式，保留原有内核"
+Three architectural cutaway cards:
+A blue container card "frontend 官方镜像" with an amber thin clip-on "挂载 frontend-nginx.conf". Existing "HTML / JS / CSS" stays blue. Amber added behavior "marker 检查 + 302". A concise note "/login、公开页面与静态资源豁免".
+A larger blue container card "backend 官方镜像" with amber wrapper edge labeled "cas_boot:app" loading blue inner block "from app.main import app". Inside blue block show existing routes and jade original functions. Amber additions around the block: "新增 CAS 路由" "包装 Cookie 设置 / 清除" "注入 CAS 登出 URL". Show mount "/opt/cas:ro" and "command / env / volume".
+Third jade summary card "持续复用" with "用户 / 邀请 / 角色映射" "JWT / RBAC / 审计 / PostgreSQL" and "原有登录路径保留".
+A prominent short concluding ribbon "官方镜像不重建 · 原源码不改 · 最小版无数据库迁移". Under it smaller honest note "wrapper 依赖内部函数；升级需自检，并核对 nginx 配置".
+Footer 3 concise clarifications: "marker 仅用于页面跳转，JWT 才是会话" ; "应用登出 → CAS；反向 SLO 属于二期" ; "移除 compose override 可回滚".
+
+Constraints: Accuracy and legibility above amount of content. Use all key concepts but visually simplify typography to avoid text overload. No random arrows. No frontend-to-backend direct call. No extra gateway sidecar, no new CAS container inside app deployment. Wrapper in same backend process. CAS does not replace JWT or RBAC. Do not imply CAS logout revokes existing JWT. Preserve ALL Chinese exact headings and key technical identifiers. Visually deliver an exceptionally clear expert crafted educational poster.

@@ -1,0 +1,190 @@
+<div class="shell">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">CAS</div>
+      <div>
+        <p class="eyebrow">Turbo EA / 身份认证</p>
+        <h1>CAS 登录控制台</h1>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span class="sample-chip">实时 &middot; 只读</span>
+      <button class="text-button" id="refreshButton" type="button">刷新</button>
+      <a class="text-button link-button" href="__BASE__/logout">退出诊断</a>
+      <button class="icon-button" id="themeToggle" type="button" aria-label="切换主题">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"></path></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="lead-row">
+    <p>每一次 CAS 登录，最终都要回答两个问题：<strong>CAS 说你是谁</strong>，以及 <strong>Turbo EA 是否有一个对应的本地账号</strong>。这个控制台沿着一条轨迹，从跳转一路看到最终决策。</p>
+    <span class="live-note"><span class="pulse" aria-hidden="true"></span> <span id="scopeHost">—</span> &middot; <span id="scopeWindow">最近 24 小时</span></span>
+  </div>
+
+  <div class="banner raw-warning" id="rawWarning" hidden>
+    raw 调试日志已开启：cas.log 会包含 ticket 与 CAS 原始响应（含身份信息）。请保护诊断 token 和管理员访问。
+  </div>
+  <div class="banner error-banner" id="errorBanner" hidden></div>
+
+  <section class="status-grid" aria-label="运行状态">
+    <div class="status-card">
+      <div class="status-head"><span class="dot" id="cas1Dot"></span> CAS-1 / 登录</div>
+      <div class="status-value"><span id="cas1Port">—</span> <small id="cas1Status">加载中</small></div>
+      <div class="status-sub" id="cas1Host">—</div>
+    </div>
+    <div class="status-card">
+      <div class="status-head"><span class="dot" id="cas2Dot"></span> CAS-2 / 校验</div>
+      <div class="status-value"><span id="cas2Port">—</span> <small id="cas2Status">加载中</small></div>
+      <div class="status-sub" id="cas2Host">—</div>
+    </div>
+    <div class="status-card">
+      <div class="status-head"><span class="dot"></span> 账号模型</div>
+      <div class="status-value"><span id="accountValue">A1</span> <small>本地</small></div>
+      <div class="status-sub">仅管理员创建 &middot; CAS 只验证身份</div>
+    </div>
+    <div class="status-card">
+      <div class="status-head"><span class="dot" id="logDot"></span> 日志流</div>
+      <div class="status-value"><span id="logSize">—</span> <small id="logUnit"></small></div>
+      <div class="status-sub" id="logSub">cas.log &middot; JSONL</div>
+    </div>
+  </section>
+
+  <main class="workspace">
+    <div class="left-stack">
+    <section class="panel table-panel" aria-labelledby="recent-title">
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title" id="recent-title">最近活动</h2>
+          <p class="panel-kicker">CAS 证明身份，本地账号决定是否放行；登出单独记录。</p>
+        </div>
+        <span class="count-badge" id="traceCount">0 条轨迹</span>
+      </div>
+      <div class="filters">
+        <label class="search-wrap">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
+          <input id="search" type="search" placeholder="搜索掩码邮箱、轨迹或原因" aria-label="搜索登录记录">
+        </label>
+        <div class="segmented" role="group" aria-label="筛选登录记录">
+          <button type="button" data-filter="all" aria-pressed="true">全部 <span id="allCount">0</span></button>
+          <button type="button" data-filter="attention" aria-pressed="false">需关注 <span id="attentionCount">0</span></button>
+          <button type="button" data-filter="success" aria-pressed="false">已进入 <span id="successCount">0</span></button>
+          <button type="button" data-filter="incomplete" aria-pressed="false">未回调 <span id="incompleteCount">0</span></button>
+          <button type="button" data-filter="logout" aria-pressed="false">已登出 <span id="logoutCount">0</span></button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>时间</th>
+              <th>身份</th>
+              <th>结果</th>
+              <th>轨迹</th>
+              <th title="首末事件时间差，包含用户在 CAS 页面的时间">跨度</th>
+            </tr>
+          </thead>
+          <tbody id="traceRows"></tbody>
+        </table>
+      </div>
+      <div class="table-foot">
+        <span id="visibleLabel">正在加载…</span>
+        <span id="footerDate">UTC+8</span>
+      </div>
+    </section>
+
+  <section class="bottom-grid">
+    <section class="panel outcome-panel" aria-labelledby="outcome-title">
+      <div class="section-head">
+        <h2 id="outcome-title">结果分布</h2>
+        <span>当前窗口</span>
+      </div>
+      <div class="bars">
+        <div class="bar-row">
+          <span class="bar-label">已进入</span>
+          <span class="bar-track"><span class="bar-fill good" id="barEntered"></span></span>
+          <span class="bar-value" id="pctEntered">0%</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label">无本地账号</span>
+          <span class="bar-track"><span class="bar-fill warn" id="barNoAccount"></span></span>
+          <span class="bar-value" id="pctNoAccount">0%</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label">其他/未完成</span>
+          <span class="bar-track"><span class="bar-fill bad" id="barDenied"></span></span>
+          <span class="bar-value" id="pctDenied">0%</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel rules-panel" aria-labelledby="rules-title">
+      <div class="section-head">
+        <h2 id="rules-title">决策路径</h2>
+        <span>每次登录</span>
+      </div>
+      <div class="rules">
+        <div class="rule">
+          <span class="rule-num">01</span>
+          <div><strong>调用 CAS-2</strong><p>wrapper 发送 ticket + 完全一致的 service URL，只读取 CAS-2 的响应。</p></div>
+        </div>
+        <div class="rule">
+          <span class="rule-num">02</span>
+          <div><strong>匹配本地邮箱</strong><p>EMAIL 是唯一账号键；没有记录就没有 Turbo EA 账号。</p></div>
+        </div>
+        <div class="rule">
+          <span class="rule-num">03</span>
+          <div><strong>签发或拒绝会话</strong><p>活跃本地账号获得 JWT + marker；否则跳 /login 或返回 403。</p></div>
+        </div>
+      </div>
+    </section>
+  </section>
+    </div>
+    <aside class="panel inspector" aria-labelledby="trace-title">
+      <div class="inspector-head">
+        <div class="trace-line">
+          <code id="traceId">—</code>
+          <button class="copy-button" id="copyTrace" type="button" aria-label="复制轨迹 ID">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+          </button>
+        </div>
+        <h2 class="inspector-title" id="trace-title">正在加载…</h2>
+        <p class="inspector-sub" id="traceSub">选择一条轨迹查看 Turbo EA 可观测事件。</p>
+        <div class="identity-band">
+          <span class="avatar" id="traceAvatar">?</span>
+          <span>
+            <strong id="traceEmail">—</strong>
+            <small id="traceMeta">—</small>
+          </span>
+        </div>
+      </div>
+      <div class="cas-return" id="casReturn" hidden>
+        <div class="cas-return-head">
+          <strong>CAS 返回数据</strong>
+          <span id="casReturnMeta">cas_response</span>
+        </div>
+        <pre id="casReturnBody"></pre>
+      </div>
+      <div class="inspector-tools">
+        <span id="eventCount">—</span>
+        <span class="tool-hint">仅展示 Turbo EA 可观测事件；CAS 内部 TGC/TGT、登录页与“静默签票”不可见。</span>
+        <button class="text-button" id="toggleAll" type="button" aria-expanded="false">全部展开</button>
+      </div>
+      <div class="inspector-body">
+        <div id="timelinePanel">
+          <div class="timeline" id="timeline"></div>
+          <div class="why" id="why"></div>
+        </div>
+      </div>
+    </aside>
+
+  </main>
+
+
+  <footer class="footer">
+    <span>实时读取 <code>cas.log*</code>；raw 调试开启时 ticket 与 CAS 响应会入日志。</span>
+    <span>顶层邮箱已掩码；显示时间为 UTC+8（原始 JSON 的 ts 仍是 UTC）；耗时由相邻 ts 计算；<code>audit_log</code> 按 trace_id 合并。</span>
+    <span><a href="__BASE__/logs?limit=200" target="_blank" rel="noopener">查询日志 JSON</a> &middot; <code>/api/v1/auth/cas/diagnostics</code> &middot; admin.events 或诊断 token</span>
+  </footer>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite">已复制</div>
