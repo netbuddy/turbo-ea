@@ -25,6 +25,44 @@ CAS 是这个部署的核心登录方式，不是可选插件。上游升级可�
 - 只有明确要一个纯本地登录实例时，才设置
   `TURBO_EA_CAS_ENABLED=false`（kill switch）或 `TURBO_EA_CAS_REQUIRED=false`。
 
+### 0.1 首次在一台新机器上
+
+新机器只需要 Git 和 Docker。克隆你自己的 fork，并把官方仓库加为 `upstream`：
+
+```bash
+git clone https://github.com/netbuddy/turbo-ea.git
+cd turbo-ea
+git remote add upstream https://github.com/vincentmakes/turbo-ea.git
+git fetch upstream
+```
+
+**不要用 `--depth 1` 克隆**：第 6 节的适配需要 `git diff` 到 CAS 基线提交，
+浅克隆里没有历史。
+
+确认远端：
+
+```bash
+git remote -v
+# origin   → https://github.com/netbuddy/turbo-ea.git
+# upstream → https://github.com/vincentmakes/turbo-ea.git
+```
+
+确保 Docker 能拉到目标镜像（内网换成现场 registry）：
+
+```bash
+docker pull ghcr.io/vincentmakes/turbo-ea/backend:latest
+```
+
+镜像地址按现场 registry 替换。默认脚本用
+`ghcr.io/vincentmakes/turbo-ea/backend:latest`；内网使用镜像时显式传参：
+
+```bash
+ghcr.1ms.run/vincentmakes/turbo-ea/backend:<TAG>
+```
+
+> 验证脚本在**仓库 checkout** 里默认测试 `backend/app` 最新源码；在只有交付包
+> 的机器上（没有 `backend/app`）自动退化为测试镜像。两种模式见第 2 节。
+
 ---
 
 ## 1. 合并上游
@@ -62,6 +100,10 @@ diff frontend/nginx.conf deploy/cas/config/frontend-nginx.conf
 
 脚本默认把**当前 checkout 的 `backend/app`** 挂载到官方镜像的 `/app/app`，
 测试的是你 fork 的最新源码，而不是只测已发布镜像。
+
+在只有交付包的机器上没有 `backend/app`，脚本会自动进入镜像模式；如果要在包
+机器上测试另一个源码 checkout，用 `--source /path/to/turbo-ea`。镜像地址按
+现场 registry 替换（内网 `ghcr.1ms.run/...`）。
 
 也可以显式指定：
 
@@ -212,6 +254,8 @@ cas.session.issued
 - 镜像仍用 `ghcr.io/vincentmakes/turbo-ea/backend:latest` 提供依赖；被测试的
   是 checkout 里的最新 `backend/app`。
 - 生产部署仍应在 `.env` 固定 `TURBO_EA_TAG`，不要跟 `latest`。
+- fork 的 Actions 需启用（Settings → Actions → Allow all actions）；本 workflow
+  只用自动的 `GITHUB_TOKEN`，不需要额外 secrets。
 
 ---
 

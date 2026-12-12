@@ -619,8 +619,15 @@ docker run --rm \
 6. 运行一键验证（**硬门禁**，失败即停止升级）：
 
 ```bash
+# 在仓库 checkout 里：测试当前 backend/app 最新源码
 ./deploy/cas/tools/verify-upgrade.sh
+
+# 在部署包/内网机器上：测试已发布镜像（替换为现场 registry）
+./deploy/cas/tools/verify-upgrade.sh \
+  ghcr.1ms.run/vincentmakes/turbo-ea/backend:<TAG>
 ```
+
+首次在新机器上运行时，先按 `UPGRADE.md` 0.1 节克隆 fork 并添加 `upstream`。
 
 7. `./deploy/cas/up-cas.sh`；
 8. 看 `cas.config.loaded`（`available:true`、`required:true`）、`/api/health` 200、

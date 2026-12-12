@@ -231,8 +231,11 @@ The one-command check is a **hard gate**, not advice:
 
 In a repository checkout it mounts the latest `backend/app` over the image's
 app, runs the compatibility spike and the 80-test suite, then checks the
-frontend nginx copy. Use `--image-only` to test a published image. Any failure
-blocks the upgrade; adapt the wrapper per `UPGRADE.md` section 6.
+frontend nginx copy. On a package-only machine it tests the image instead; use
+`--image-only` to force that, or `--source /path/to/turbo-ea` to mount a
+checkout. Pass the on-site registry image (for the intranet:
+`ghcr.1ms.run/vincentmakes/turbo-ea/backend:<tag>`). Any failure blocks the
+upgrade; adapt the wrapper per `UPGRADE.md` section 6.
 
 1. Pull the new images with `TURBO_EA_TAG` pinned;
 2. run the wrapper self-check (it logs `cas.config.loaded` /
