@@ -1,7 +1,7 @@
 # Turbo EA × KIAM CAS 安装配置手册
 
 > **适用版本**：Turbo EA `2.201.2`（官方镜像不改、不重建）  
-> **交付包**：`turbo-ea-cas-2.201.2-r5.tar.gz`  
+> **交付包**：`turbo-ea-cas-2.201.2-r6.tar.gz`  
 > **文档版本**：2026-12-11  
 > **用途**：内网测试 / 受控试点（不是最终生产签收文档）
 
@@ -38,7 +38,7 @@
 解压后目录结构：
 
 ```text
-turbo-ea-cas-2.201.2-r5/
+turbo-ea-cas-2.201.2-r6/
   INSTALL.md                         # 本手册
   RELEASE-NOTES.md                   # 版本说明与已知限制
   SHA256SUMS                         # 包校验
@@ -54,10 +54,10 @@ turbo-ea-cas-2.201.2-r5/
         cas.env.example              # 环境变量模板（必须复制为 cas.env）
         frontend-nginx.conf          # frontend nginx 配置副本
         .gitignore
-      tests/                         # 76 项单元/API/UI 测试 + E2E 脚本
+      tests/                         # 80 项单元/API/UI 测试 + E2E 脚本
       tools/
         probe.py                     # CAS 属性探针
-        verify-upgrade.sh            # 升级验证：compat_check + 76 项测试
+        verify-upgrade.sh            # 升级验证：compat_check + 80 项测试
         diagnostics-prototype.html   # 诊断页设计参考
         diagnostics-dashboard.png    # 实际诊断页截图
       simulator/                     # 可选：本地 CAS 仿真器（不含私钥）
@@ -241,7 +241,7 @@ http://<TURBO_EA_HOST>/login
 
 ```bash
 cd /tmp
-tar xzf turbo-ea-cas-2.201.2-r5.tar.gz
+tar xzf turbo-ea-cas-2.201.2-r6.tar.gz
 ```
 
 假设 Turbo EA 根目录是 `/opt/turbo-ea`：
@@ -257,10 +257,10 @@ fi
 
 # 2) 复制新的 deploy/cas
 mkdir -p "$TURBO_EA_ROOT/deploy"
-cp -a /tmp/turbo-ea-cas-2.201.2-r5/deploy/cas "$TURBO_EA_ROOT/deploy/"
+cp -a /tmp/turbo-ea-cas-2.201.2-r6/deploy/cas "$TURBO_EA_ROOT/deploy/"
 
 # 3) 保留手册
-cp /tmp/turbo-ea-cas-2.201.2-r5/INSTALL.md "$TURBO_EA_ROOT/INSTALL-CAS.md"
+cp /tmp/turbo-ea-cas-2.201.2-r6/INSTALL.md "$TURBO_EA_ROOT/INSTALL-CAS.md"
 ```
 
 不要覆盖已有的 `cas.env`。如果旧目录里已有 `cas.env`，先从备份中取回或重新创建。
@@ -293,6 +293,9 @@ TURBO_EA_CAS_LOGIN_ATTRIBUTE=LOGON_ACCOUNT
 TURBO_EA_CAS_NAME_ATTRIBUTE=USER_NAME
 
 TURBO_EA_CAS_ENABLED=true
+# 生产门禁：CAS 已启用但不可用时 /api/health 返回 503，容器 unhealthy。
+# 这是部署失败告警，不要为了让健康检查变绿而关掉它。
+TURBO_EA_CAS_REQUIRED=true
 TURBO_EA_CAS_STATE_TTL=600
 # KIAM 直接追加 ?ticket=，必须保持 false；改 true 会把 ticket 吞进 state
 TURBO_EA_CAS_STATE_IN_SERVICE=false
@@ -319,7 +322,8 @@ TURBO_EA_CAS_DIAG_TOKEN=<生成一个 43 位随机字符串>
 | `TURBO_EA_CAS_EMAIL_ATTRIBUTE` | 否 | 默认 `EMAIL`；必须与真实 CAS 返回的属性名一致 |
 | `TURBO_EA_CAS_LOGIN_ATTRIBUTE` | 否 | 默认 `LOGON_ACCOUNT`，只用于日志/显示兜底 |
 | `TURBO_EA_CAS_NAME_ATTRIBUTE` | 否 | 默认 `USER_NAME` |
-| `TURBO_EA_CAS_ENABLED` | 否 | `false` 时 CAS 路由返回 503，本地登录保留 |
+| `TURBO_EA_CAS_ENABLED` | 否 | `false` 时 CAS 路由返回 503，本地登录保留（主动 kill switch，不受 required 影响） |
+| `TURBO_EA_CAS_REQUIRED` | 否 | 默认 `true`（本包）。CAS 已启用但不可用时，`/api/health` 返回 503，容器标记 unhealthy；本地 `/login` 仍保留。这是升级验证的运行时门禁，不要为了让健康检查变绿而关掉 |
 | `TURBO_EA_CAS_STATE_IN_SERVICE` | 否 | **保持 `false`（本方案默认）**：service URL 不带查询参数，state 只走 HttpOnly Cookie。仅当确认 CAS 能在 service 已带 query 时正确追加 `&ticket=` 才设 `true` |
 | `TURBO_EA_CAS_STATE_TTL` | 否 | state 有效期，默认 600 秒 |
 | `TURBO_EA_CAS_RATE_LIMIT` | 否 | 每 IP 每分钟回调上限，默认 20；0 关闭 |
@@ -369,10 +373,12 @@ docker exec turboea-backend-1 tail -n 5 /app/data/logs/cas/cas.log
 启动日志应包含：
 
 ```json
-{"event":"cas.config.loaded","available":true,"account_model":"local","service_url":"http://<TURBO_EA_HOST>/api/v1/auth/cas/login.html","service_path":"/api/v1/auth/cas/login.html","log_raw":false}
+{"event":"cas.config.loaded","available":true,"required":true,"account_model":"local","service_url":"http://<TURBO_EA_HOST>/api/v1/auth/cas/login.html","service_path":"/api/v1/auth/cas/login.html","log_raw":false}
 ```
 
-如果 `available:false`，先看 `errors`，不要继续做登录测试。
+如果 `available:false`，**不要部署**：`TURBO_EA_CAS_REQUIRED=true` 时
+`/api/health` 会返回 503、容器标记 unhealthy；按 `UPGRADE.md` 第 6 节适配
+CAS 模块，而不是把 required 关掉。
 
 ---
 
@@ -575,6 +581,7 @@ CAS 回调 URL 含 `ticket=...`，edge nginx 的 access log 可能记录完整�
 | 回调 URL 变成 `...?state=xxx?ticket=ST-...`，页面显示 `{"detail":"Not Found"}` | `cas.redirect` 的 `state_in_service` | CAS 直接追加 `?ticket=`，ticket 被吞进 state 值 | 设 `TURBO_EA_CAS_STATE_IN_SERVICE=false`，并**重建** backend（`docker restart` 不重新读取 env） |
 | 回调地址 `/api/v1/auth/cas/login.html` 返回 404 | backend 包版本 | r1–r3 未注册 `login.html` | 升级到 r4；或把 service URL 改为 r3 支持的 `/api/v1/auth/cas` / `.../index.html` |
 | 启动日志 `cas.config.loaded` 为 `available:false`，errors 提到 `TURBO_EA_CAS_PUBLIC_URL` | `cas.env` | origin 带了路径/查询/片段，或未设置 | 按 3.3.1 改成纯 origin（如 `http://10.0.0.20`），重建 backend |
+| `/api/health` 返回 503 / 容器 unhealthy | `cas.config.loaded` | CAS 已启用但不可用（`TURBO_EA_CAS_REQUIRED=true`） | 这是**部署失败**；按 `UPGRADE.md` 第 6 节适配，不要关 required 绕过 |
 | errors 提到 `TURBO_EA_CAS_SERVICE_URL is no longer supported` | `cas.env` | 仍在用 r4 的旧变量 | 删除该行，改用 `TURBO_EA_CAS_PUBLIC_URL`（只写 origin） |
 | `state.invalid` | `cas.state.invalid` | CAS 丢失 `?state=` 或 Cookie 被覆盖 | 设 `TURBO_EA_CAS_STATE_IN_SERVICE=false`，确认 Cookie 可用 |
 | `invalid_ticket` | `cas.validate.failed` + `cas_code` | ticket 过期/已用/service 不一致/时钟 | 核对 service、TTL、NTP、CAS-1/CAS-2 票据共享 |
@@ -609,18 +616,28 @@ docker run --rm \
 ```
 
 5. 对照新 frontend 镜像的 nginx 配置与 `deploy/cas/config/frontend-nginx.conf`，只合并 marker 相关差异；
-6. 运行测试；
+6. 运行一键验证（**硬门禁**，失败即停止升级）：
+
+```bash
+./deploy/cas/tools/verify-upgrade.sh
+```
+
 7. `./deploy/cas/up-cas.sh`；
-8. 看 `cas.config.loaded`，做一次 CAS 登录 + 登出；
+8. 看 `cas.config.loaded`（`available:true`、`required:true`）、`/api/health` 200、
+   `docker compose ps backend` healthy，做一次 CAS 登录 + 登出；
 9. 保留旧包以便回滚。
 
-> 完整的升级后验证机制（四层检查、CI、检查表、失败处置）见
-> [`UPGRADE.md`](UPGRADE.md)；一键脚本是
-> [`tools/verify-upgrade.sh`](tools/verify-upgrade.sh)。
+> 完整的升级后验证与适配流程（四层检查、CI、检查表、失败处置）见
+> [`UPGRADE.md`](UPGRADE.md)。验证失败时按第 6 节改 CAS 模块，不允许把
+> `TURBO_EA_CAS_REQUIRED` 关掉来绕过。
 
 > **从 r4 升级到 r5**：`TURBO_EA_CAS_SERVICE_URL` 已删除。删除 `cas.env` 中的
 > 该行，改为 `TURBO_EA_CAS_PUBLIC_URL=http://<TURBO_EA_HOST>`（只写 origin）；
 > KIAM 登记值不变，仍是 `.../api/v1/auth/cas/login.html`。
+>
+> **从 r5 升级到 r6**：新增 `TURBO_EA_CAS_REQUIRED`（本包默认 `true`）。
+> 升级后 `/api/health` 必须为 200、backend 为 healthy；如果 503，说明 CAS
+> 不可用，按 `UPGRADE.md` 第 6 节适配，不要关闭 required 绕过。
 
 ---
 
@@ -682,7 +699,7 @@ docker compose -f docker-compose.yml up -d --force-recreate backend frontend
 
 本次包已完成：
 
-- 76 项单元/API/UI 测试通过（官方 `2.201.2` backend 镜像）
+- 80 项单元/API/UI 测试通过（官方 `2.201.2` backend 镜像）
 - CAS 登录/未知用户/停用/过期/错误 ticket/state/限流
 - 诊断页、raw 数据、trace 合并、登出身份、UTC+8
 - 重复 start 复用、Chrome `prefetch;prerender` 忽略
@@ -715,8 +732,10 @@ docker compose -f docker-compose.yml up -d --force-recreate backend frontend
 
 ### 部署后
 
-- [ ] `cas.config.loaded` 为 `available:true`
-- [ ] `/api/health` 返回 200
+- [ ] `verify-upgrade.sh`（源码模式）通过：compat 5/5、80 项 `OK`
+- [ ] `TURBO_EA_CAS_REQUIRED=true`
+- [ ] `cas.config.loaded` 为 `available:true`、`required:true`
+- [ ] `/api/health` 返回 200，`docker compose ps backend` 为 healthy
 - [ ] `/login` 本地管理员可用
 - [ ] CAS 正常用户可进入
 - [ ] 未知用户回 `/login` 且不建号

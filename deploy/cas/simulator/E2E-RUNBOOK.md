@@ -79,7 +79,7 @@ docker run --rm \
 在 2.201.2 上的预期结果：
 
 - 兼容性 spike **5/5 通过**；
-- 76 项测试 **全部通过**；A1 不再依赖 `_resolve_mapped_role` / `_apply_directory_role`。
+- 80 项测试 **全部通过**；A1 不再依赖 `_resolve_mapped_role` / `_apply_directory_role`。
 
 ### frontend nginx 配置对比
 

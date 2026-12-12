@@ -71,6 +71,7 @@ def _summary(runtime: Runtime) -> dict:
     return {
         "ok": True,
         "enabled": settings.enabled,
+        "required": settings.required,
         "ready": settings.ready,
         "available": runtime.available,
         "account_model": "local",

@@ -1,6 +1,6 @@
 # Turbo EA × KIAM CAS 发布说明
 
-**包名**：`turbo-ea-cas-2.201.2-r5`  
+**包名**：`turbo-ea-cas-2.201.2-r6`  
 **适用**：Turbo EA `2.201.2`  
 **日期**：2026-12-11  
 **性质**：内网测试 / 受控试点版本
@@ -102,6 +102,18 @@
   并禁用 CAS（本地登录保留）
 - 启动日志与诊断配置摘要输出完整的 `service_url`，可直接照抄登记 KIAM
 
+### 2.9 r6：升级硬门禁
+
+- 新增 `TURBO_EA_CAS_REQUIRED`（本包默认 `true`）：CAS 已启用但不可用时，
+  官方 `/api/health` 返回 503，容器标记 unhealthy；本地 `/login` 保留。
+  这是**部署失败告警**，不允许靠关闭它绕过。
+- `tools/verify-upgrade.sh` 默认把当前 checkout 的 `backend/app` 挂载进官方
+  镜像，直接测试最新源码；`--image-only` 才只测已发布镜像。
+- CAS CI 的 unit/e2e 都挂载 `backend/app`，路径过滤新增 `backend/app/**`；
+  上游改认证内部接口时，CI 在发布前变红。
+- 新增 `UPGRADE.md`：四层验证、升级检查表、失败后的适配流程；验证失败必须
+  改 CAS 模块，不允许让 CAS 静默禁用。
+
 ---
 
 ## 3. 测试结果
@@ -109,7 +121,7 @@
 在官方 `2.201.2` backend 镜像内：
 
 ```text
-Ran 76 tests
+Ran 80 tests
 OK
 ```
 

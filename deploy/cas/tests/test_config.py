@@ -16,6 +16,11 @@ class TestSettings(unittest.TestCase):
         self.assertEqual(settings.email_attribute, "EMAIL")
         self.assertTrue(settings.state_in_service)
 
+    def test_cas_required_defaults_off_and_can_be_enabled(self):
+        self.assertFalse(config.load_settings(valid_env()).required)
+        settings = config.load_settings(valid_env(TURBO_EA_CAS_REQUIRED="true"))
+        self.assertTrue(settings.required)
+
     def test_state_in_service_can_be_disabled(self):
         settings = config.load_settings(
             valid_env(TURBO_EA_CAS_STATE_IN_SERVICE="false")

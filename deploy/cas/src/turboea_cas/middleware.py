@@ -22,6 +22,54 @@ from turboea_cas.cookies import (
 from turboea_cas.diagnostics import valid_trace_id
 
 
+class CasRequiredHealthMiddleware:
+    """把 ``/api/health`` 变成 CAS 可用性的门禁。
+
+    生产部署设置 ``TURBO_EA_CAS_REQUIRED=true`` 后，如果 CAS 已启用但不可用
+    （配置错误或官方内部接口变化），官方 healthcheck 会收到 503，容器被标记
+    为 unhealthy；本地 ``/login`` 仍可作破窗入口。这样“升级成功但 CAS 悄悄
+    没工作”会变成一次明确的部署失败，而不是可接受状态。
+
+    ``TURBO_EA_CAS_ENABLED=false``（kill switch）时不拦截：那是运维主动关闭。
+    """
+
+    def __init__(self, app, runtime) -> None:
+        self.app = app
+        self.runtime = runtime
+
+    async def __call__(self, scope, receive, send) -> None:
+        settings = self.runtime.settings
+        if (
+            scope.get("type") == "http"
+            and scope.get("path") == "/api/health"
+            and settings.required
+            and settings.enabled
+            and not self.runtime.available
+        ):
+            body = json.dumps(
+                {
+                    "status": "error",
+                    "cas": "unavailable",
+                    "errors": list(settings.errors),
+                    "missing_dependencies": list(self.runtime.missing_dependencies),
+                },
+                ensure_ascii=False,
+            ).encode("utf-8")
+            await send(
+                {
+                    "type": "http.response.start",
+                    "status": 503,
+                    "headers": [
+                        (b"content-type", b"application/json; charset=utf-8"),
+                        (b"content-length", str(len(body)).encode("ascii")),
+                    ],
+                }
+            )
+            await send({"type": "http.response.body", "body": body})
+            return
+        await self.app(scope, receive, send)
+
+
 class SsoConfigMiddleware:
     def __init__(self, app, logout_url: str) -> None:
         self.app = app

@@ -9,11 +9,11 @@
 > 匹配到 active 本地用户就自动进入，匹配不到就回 `/login`，**不自动建号、不映射
 > 角色、不写 `sso_subject_id`**。`provisioning.py` 已替换为 `login.py`；角色映射、
 > bootstrap 管理员、邀请和 `_provision_federated_user` 依赖已删除。官方 `/login`
-> 密码登录保留为 A1 备用入口。`05`/`07`/`13`/`15` 已同步；76 项测试通过，Postgres +
+> 密码登录保留为 A1 备用入口。`05`/`07`/`13`/`15` 已同步；80 项测试通过，Postgres +
 > 仿真器 E2E 本地通过（alice 自动登录、bob → `/login`、users 不增加）。本文下面
 > Phase 3/4 的“自动开户/角色映射”段落属于历史记录，以 A1 段落和 `07` 为准。
 >
-> **当前进度**：F1–F20 的文档级修正已应用到 `01`/`03`/`05`/`06`/`07`/`08`/`09`/`10`/`11`/`12`/`13`/`14`/`15`；2.3 的四个决策已确认（2026-12-08）；Phase 1 兼容性 spike 已在 `backend/frontend:2.231.0` 上全部通过；Phase 2 wrapper 骨架已写入 `deploy/cas/src/cas_boot.py` / `deploy/cas/src/turboea_cas/` / `deploy/cas/config/`；A1 的本地账号匹配/会话签发已接入（`login.finish_login`），CAS 仿真器和独立 CI workflow 已创建；76 项测试通过；本地已在真实 Postgres 上验证 CAS 自动登录、未知用户回登录页且不建号、本地密码登录仍可用。`deploy/cas/tools/probe.py` 已就位（默认掩码）。GitHub Actions 的 E2E job 尚未实际运行，浏览器级验收和正式上线仍未完成（Phase 9–10）。Gate 0 仍需现场探针结果（属性名/EMAIL/format/service query）。
+> **当前进度**：F1–F20 的文档级修正已应用到 `01`/`03`/`05`/`06`/`07`/`08`/`09`/`10`/`11`/`12`/`13`/`14`/`15`；2.3 的四个决策已确认（2026-12-08）；Phase 1 兼容性 spike 已在 `backend/frontend:2.231.0` 上全部通过；Phase 2 wrapper 骨架已写入 `deploy/cas/src/cas_boot.py` / `deploy/cas/src/turboea_cas/` / `deploy/cas/config/`；A1 的本地账号匹配/会话签发已接入（`login.finish_login`），CAS 仿真器和独立 CI workflow 已创建；80 项测试通过；本地已在真实 Postgres 上验证 CAS 自动登录、未知用户回登录页且不建号、本地密码登录仍可用。`deploy/cas/tools/probe.py` 已就位（默认掩码）。GitHub Actions 的 E2E job 尚未实际运行，浏览器级验收和正式上线仍未完成（Phase 9–10）。Gate 0 仍需现场探针结果（属性名/EMAIL/format/service query）。
 
 ## 1. 独立审查结论
 
@@ -125,7 +125,7 @@
 
 - `src/cas_boot.py` + `src/turboea_cas/boot.py`：导入官方 app；注册 `GET /api/v1/auth/cas`；cookie marker 补丁；`/api/v1/auth/sso/config` 中间件；依赖自检；`TURBO_EA_CAS_ENABLED` kill switch。
 - `src/turboea_cas/`：配置校验（fail-closed）、JSON/多值解析、身份映射（`cas:<USER_ID>`、邮箱规范化、域名白名单）、CAS-2 客户端、JSONL 文件日志；按 `config`/`parsing`/`identity`/`client`/`cas_log` 等模块拆分。
-- 骨架期 41 项测试；A1 后为 76 项：设置/解析/身份/URL/日志/state 开关 + 路由 302/state/cookie、cookie-only state、无 state 拒绝、kill switch 503、cookie marker、SSO config 中间件、错误页转义 + 本地账号匹配/无账号/停用/过期/会话失败 + 仿真器票据表/CAS-1/CAS-2/登出流程 + 4 项 frontend nginx 静态检查（`/login` 等豁免路径必须走 `@spa`，防止内部重定向回 marker 检查）+ 15 项诊断日志/访问/登录页测试 + state.ok、raw ticket/CAS 响应、trace 合并 audit_log、审计查询失败降级、实时控制台 CSP/转义、登出日志、重复 start 复用及 prefetch 忽略的 9 项测试。
+- 骨架期 41 项测试；A1 后为 80 项：设置/解析/身份/URL/日志/state 开关 + 路由 302/state/cookie、cookie-only state、无 state 拒绝、kill switch 503、cookie marker、SSO config 中间件、错误页转义 + 本地账号匹配/无账号/停用/过期/会话失败 + 仿真器票据表/CAS-1/CAS-2/登出流程 + 4 项 frontend nginx 静态检查（`/login` 等豁免路径必须走 `@spa`，防止内部重定向回 marker 检查）+ 15 项诊断日志/访问/登录页测试 + state.ok、raw ticket/CAS 响应、trace 合并 audit_log、审计查询失败降级、实时控制台 CSP/转义、登出日志、重复 start 复用及 prefetch 忽略的 9 项测试。
 - `config/frontend-nginx.conf` 已创建，`nginx -t` 通过；`config/docker-compose.cas.yml`（只写增量，不写 image）/ `config/cas.env.example` / `up-cas.sh` / README 已创建。
 
 **尚未验证**（需要数据库/完整启动，放到 Phase 10 staging）：backend 正常启动、本地登录、`/api/v1/auth/me` 回归。配置错误只禁用 CAS、启动自检日志可读已由骨架测试覆盖。

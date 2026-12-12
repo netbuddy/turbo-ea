@@ -25,6 +25,10 @@ services:
     environment:
       PYTHONPATH: /opt/cas/src
       TURBO_EA_CAS_ENABLED: "${TURBO_EA_CAS_ENABLED:-true}"
+      # Production gate: when CAS is enabled but unavailable, /api/health
+      # returns 503 so the deployment is visibly unhealthy. Set false only
+      # for an intentional local-login-only instance.
+      TURBO_EA_CAS_REQUIRED: "${TURBO_EA_CAS_REQUIRED:-true}"
 
       # CAS servers — these are CAS addresses, not Turbo EA settings.
       CAS_LOGIN_URL: "${CAS_LOGIN_URL:?set CAS_LOGIN_URL}"

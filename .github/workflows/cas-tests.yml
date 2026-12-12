@@ -4,11 +4,13 @@ on:
   pull_request:
     paths:
       - "deploy/cas/**"
+      - "backend/app/**"
       - ".github/workflows/cas-tests.yml"
   push:
     branches: [main]
     paths:
       - "deploy/cas/**"
+      - "backend/app/**"
       - ".github/workflows/cas-tests.yml"
   workflow_dispatch:
 
@@ -18,7 +20,7 @@ permissions:
 
 jobs:
   unit:
-    name: CAS unit + simulator tests
+    name: CAS compat + unit against checkout source
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,10 +35,22 @@ jobs:
       - name: Pull official backend image
         run: docker pull ghcr.io/vincentmakes/turbo-ea/backend:latest
 
-      - name: Run CAS tests in the official backend image
+      # The image supplies the dependencies; backend/app is the checkout's
+      # latest code, mounted over the image's own app. A change to the official
+      # auth internals therefore fails here before a release is deployed.
+      - name: Compatibility check against the checkout source
         run: |
           docker run --rm \
             -v "$PWD/deploy/cas:/opt/cas:ro" \
+            -v "$PWD/backend/app:/app/app:ro" \
+            ghcr.io/vincentmakes/turbo-ea/backend:latest \
+            python /opt/cas/tests/spike/compat_check.py
+
+      - name: Run CAS tests against the checkout source
+        run: |
+          docker run --rm \
+            -v "$PWD/deploy/cas:/opt/cas:ro" \
+            -v "$PWD/backend/app:/app/app:ro" \
             ghcr.io/vincentmakes/turbo-ea/backend:latest \
             python -m unittest discover -s /opt/cas/tests -t /opt/cas -v
 
@@ -110,6 +124,7 @@ jobs:
             -e TURBO_EA_CAS_ALLOWED_DOMAINS=example.com \
             -e TURBO_EA_CAS_LOG_DIR=/tmp/caslogs \
             -v "$PWD/deploy/cas:/opt/cas:ro" \
+            -v "$PWD/backend/app:/app/app:ro" \
             ghcr.io/vincentmakes/turbo-ea/backend:latest \
             uvicorn cas_boot:app --host 0.0.0.0 --port 8000 --log-level info
           for i in $(seq 1 60); do

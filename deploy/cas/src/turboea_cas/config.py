@@ -45,6 +45,7 @@ class CasSettings:
     log_dir: str                      # 日志目录
     log_level: str                    # 日志级别
     log_raw: bool = False             # 调试：把原始 ticket / CAS 响应写入日志
+    required: bool = False            # CAS 不可用时让 /api/health 失败（生产门禁）
     diag_token: str | None = None     # 诊断 token；为空仅允许 admin.events
     errors: tuple[str, ...] = field(default_factory=tuple)
 
@@ -199,6 +200,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> CasSettings:
         log_dir=_env(env, "TURBO_EA_CAS_LOG_DIR", "/app/data/logs/cas"),
         log_level=_env(env, "TURBO_EA_CAS_LOG_LEVEL", "INFO").upper() or "INFO",
         log_raw=_env_bool(env, "TURBO_EA_CAS_LOG_RAW", False, errors),
+        required=_env_bool(env, "TURBO_EA_CAS_REQUIRED", False, errors),
         diag_token=_env(env, "TURBO_EA_CAS_DIAG_TOKEN") or None,
         errors=tuple(errors),
     )

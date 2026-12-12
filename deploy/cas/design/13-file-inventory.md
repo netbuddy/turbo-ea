@@ -15,7 +15,7 @@
 | `deploy/cas/config/edge-nginx.conf` | 可选：D-EDGE-LOG 选择关闭/脱敏 `/api/v1/auth/cas/login.html` access log | 否 | edge 配置挂载（唯一 edge 例外） |
 | `deploy/cas/tools/probe.py` | CAS 属性探针（从 `scripts/cas_probe.py` 移入；默认掩码输出） | 否 | — |
 | `deploy/cas/src/turboea_cas/diagnostics_ui.{html,css,js}` | 实时诊断控制台静态资产；由 `diagnostic_page.py` 读入并加 nonce 内联 | 否 | `/opt/cas:ro` |
-| `deploy/cas/tests/` | wrapper 单测/API/安全/仿真器 e2e（已创建 76 项） | 否 | — |
+| `deploy/cas/tests/` | wrapper 单测/API/安全/仿真器 e2e（已创建 80 项） | 否 | — |
 | `deploy/cas/tests/e2e_login.py` | Postgres + 仿真器的可重复登录 E2E；CI 的 `e2e` job 调用 | 否 | — |
 | `deploy/cas/tests/spike/` | Phase 1 兼容性 spike（`compat_check.py`、`nginx-marker.conf`）；通过后并入 `tests/` | 否 | — |
 | `deploy/cas/simulator/` | CAS-1/CAS-2 仿真器、证书生成、控制 API、compose/README | 否 | — |

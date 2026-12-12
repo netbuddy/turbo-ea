@@ -135,7 +135,7 @@ deploy/cas/
   tools/
     probe.py                # CAS 属性探针（默认掩码）
     architecture_gen.py     # 两张图的生成脚本（输出到 deploy/cas/）
-  tests/                    # 已创建：76 项测试 + e2e_login.py
+  tests/                    # 已创建：80 项测试 + e2e_login.py
     spike/                  # Phase 1 兼容性 spike（已通过）
   simulator/                # CAS-1/CAS-2 仿真器（已实现）
 ```

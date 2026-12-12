@@ -17,7 +17,7 @@ adds:
 > match gets the normal Turbo EA JWT, an unknown/inactive user is refused, and
 > nothing is auto-created. Role mapping, bootstrap admins and `sso_subject_id`
 > are gone. The official `/login` password form remains as the A1 fallback.
-> 76 unit/API/UI tests pass in the official `2.201.2` backend image; the
+> 80 unit/API/UI tests pass in the official `2.201.2` backend image; the
 > simulator E2E passes on a clean database; real KIAM login, real CAS logout and
 > the browser test matrix are still required before production sign-off.
 
@@ -84,11 +84,11 @@ deploy/cas/
     cas.env.example             # template; copy to cas.env, never commit
     .gitignore                  # ignores cas.env
   up-cas.sh                     # source cas.env + compose -f ...
-  tests/                        # unittest suite (76) + e2e_login.py + Phase 1 spike
+  tests/                        # unittest suite (80) + e2e_login.py + Phase 1 spike
   simulator/                    # CAS-1/CAS-2 simulator, certs, control API
   tools/
     probe.py                    # CAS attribute probe (masked by default)
-    verify-upgrade.sh           # upgrade verification: compat check + 76 tests
+    verify-upgrade.sh           # upgrade verification: compat check + 80 tests
     architecture_gen.py         # design diagram generator
   design/                       # design set; start with 16-implementation-plan.md
   README.md
@@ -108,7 +108,7 @@ deploy/cas/
 | `tools/probe.py` | Developer probe for CAS attributes (masked by default; `--raw` for test) |
 | `src/turboea_cas/diagnostics_ui.{html,css,js}` | Live operations console assets, inlined by `diagnostic_page.py` under a CSP nonce |
 | `tools/diagnostics-prototype.html` | Static design reference for the console (sample data, not served by the app) |
-| `tests/` | 76 tests: pure unit, backend-image, simulator, frontend-nginx config, diagnostics, the fixed callback path; plus `e2e_login.py` |
+| `tests/` | 80 tests: pure unit, backend-image, simulator, frontend-nginx config, diagnostics, the fixed callback path; plus `e2e_login.py` |
 | `simulator/` | CAS-1/CAS-2 simulator and cert generator |
 | `design/` | Full design set; start with `design/16-implementation-plan.md` |
 
@@ -125,6 +125,7 @@ The important ones:
 | `CAS_LOGOUT_URL` | — | CAS-1 `/sso/logout`; enables the app-logout redirect |
 | `TURBO_EA_CAS_ALLOWED_DOMAINS` | — | **Required**; comma-separated exact domains; EMAIL is the local-account key |
 | `TURBO_EA_CAS_ENABLED` | `true` | Kill switch; `false` returns 503 from the CAS route and keeps local login |
+| `TURBO_EA_CAS_REQUIRED` | `true` (this package) | Deployment gate: when CAS is enabled but unavailable, `/api/health` returns 503 and the container is unhealthy. Do not turn this off to get a green healthcheck; adapt the wrapper instead |
 | `TURBO_EA_CAS_STATE_IN_SERVICE` | `true` (code) / `false` (this package) | Put `?state=` in the service URL. Keep `false` for KIAM: it appends `?ticket=ST-...` blindly, so a service URL with `?state=` produces `...?state=xxx?ticket=...` and swallows the ticket |
 | `TURBO_EA_CAS_LOG_DIR` | `/app/data/logs/cas` | JSONL log directory (inside the backend data volume) |
 | `TURBO_EA_CAS_LOG_RAW` | `false` | Debug only: also write the raw ticket and the raw CAS-2 response, including attribute values |
@@ -222,14 +223,16 @@ docker run --rm -v "$PWD/deploy/cas:/opt/cas:ro" \
 ## Upgrade
 
 The full post-upgrade verification procedure is in [`UPGRADE.md`](UPGRADE.md).
-The one-command check is:
+The one-command check is a **hard gate**, not advice:
 
 ```bash
-./deploy/cas/tools/verify-upgrade.sh ghcr.io/vincentmakes/turbo-ea/backend:<tag>
+./deploy/cas/tools/verify-upgrade.sh
 ```
 
-It runs the compatibility spike and the 76-test suite inside the target image,
-then checks the frontend nginx copy.
+In a repository checkout it mounts the latest `backend/app` over the image's
+app, runs the compatibility spike and the 80-test suite, then checks the
+frontend nginx copy. Use `--image-only` to test a published image. Any failure
+blocks the upgrade; adapt the wrapper per `UPGRADE.md` section 6.
 
 1. Pull the new images with `TURBO_EA_TAG` pinned;
 2. run the wrapper self-check (it logs `cas.config.loaded` /

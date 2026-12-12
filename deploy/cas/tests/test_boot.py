@@ -343,6 +343,43 @@ class TestCasBoot(unittest.TestCase):
         client.post("/api/v1/auth/logout")
         self.assertEqual(events, [])
 
+    def test_required_cas_makes_health_fail_when_unavailable(self):
+        original_settings = boot.runtime.settings
+        original_available = boot.runtime.available
+        boot.runtime.settings = replace(original_settings, required=True)
+        boot.runtime.available = False
+        try:
+            response = self.client.get("/api/health")
+        finally:
+            boot.runtime.settings = original_settings
+            boot.runtime.available = original_available
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["cas"], "unavailable")
+
+    def test_required_cas_leaves_health_alone_when_available(self):
+        original_settings = boot.runtime.settings
+        boot.runtime.settings = replace(original_settings, required=True)
+        try:
+            response = self.client.get("/api/health")
+        finally:
+            boot.runtime.settings = original_settings
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "ok")
+
+    def test_required_cas_leaves_health_alone_when_disabled(self):
+        original_settings = boot.runtime.settings
+        original_available = boot.runtime.available
+        boot.runtime.settings = replace(
+            original_settings, required=True, enabled=False
+        )
+        boot.runtime.available = False
+        try:
+            response = self.client.get("/api/health")
+        finally:
+            boot.runtime.settings = original_settings
+            boot.runtime.available = original_available
+        self.assertEqual(response.status_code, 200)
+
     def test_disabled_route_returns_503(self):
         original = boot.runtime.available
         boot.runtime.available = False

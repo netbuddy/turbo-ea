@@ -20,7 +20,11 @@ from turboea_cas.cas_log import CasLogger
 from turboea_cas.config import CasSettings, load_settings
 from turboea_cas.cookies import install_cookie_marker
 from turboea_cas.diagnostic_routes import make_diagnostics_router
-from turboea_cas.middleware import LogoutLogMiddleware, SsoConfigMiddleware
+from turboea_cas.middleware import (
+    CasRequiredHealthMiddleware,
+    LogoutLogMiddleware,
+    SsoConfigMiddleware,
+)
 from turboea_cas.routes import make_cas_login
 from turboea_cas.runtime import Runtime
 from turboea_cas.state import RateLimiter, StateStore
@@ -95,6 +99,7 @@ logger.event(
     service_host=urlsplit(settings.service_url).netloc if settings.service_url else "",
     service_path=urlsplit(settings.service_url).path if settings.service_url else "",
     log_raw=settings.log_raw,
+    required=settings.required,
     errors=list(settings.errors),
 )
 
@@ -105,6 +110,11 @@ official_app.add_middleware(LogoutLogMiddleware, logger=runtime.logger)
 # 只有 CAS 可用且配置了登出地址时才改写 sso/config；否则完全不碰官方响应。
 if runtime.available and settings.logout_url:
     official_app.add_middleware(SsoConfigMiddleware, logout_url=settings.logout_url)
+
+# 生产门禁：TURBO_EA_CAS_REQUIRED=true 且 CAS 已启用但不可用时，官方
+# /api/health 返回 503，容器标记 unhealthy。必须在 CAS 不可用时也安装，
+# 因此不放在上面的 available 条件里。
+official_app.add_middleware(CasRequiredHealthMiddleware, runtime=runtime)
 
 # 5. 注册唯一的 CAS 回调路由。include_in_schema=False：这是部署级路由，
 #    不进入产品 OpenAPI。路径固定为 /api/v1/auth/cas/login.html；文件型 URL

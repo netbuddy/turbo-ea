@@ -1,36 +1,36 @@
-# Turbo EA 升级后的 CAS 验证
+# Turbo EA 升级后的 CAS 验证与适配
 
 > **适用**：`deploy/cas` 的 KIAM CAS wrapper。r5 起回调路径固定为
 > `/api/v1/auth/cas/login.html`，service URL 由 `TURBO_EA_CAS_PUBLIC_URL`
 > （回退 `TURBO_EA_PUBLIC_URL`）+ 该固定路径派生。
 >
-> **目的**：上游 Turbo EA 升级后，用一套可重复的机制确认 CAS 仍能正常工作；
-> 不兼容时安全降级，不让 CAS 拖垮本地登录。
+> **原则**：升级不是"CAS 自己禁用也能过"。验证是**硬门禁**：任何一层失败，
+> 升级立即停止，先按最新代码适配 CAS 模块；适配完成并重新验证通过后，才允许
+> 部署新版本。
 
 ---
 
-## 0. 原则
+## 0. 为什么是硬门禁
 
-- CAS 是**部署侧增量**：官方源码零修改，只新增 `deploy/cas/` 和一个
-  workflow。升级时正常合并上游即可。
-- 验证分四层，从便宜到贵：
+CAS 是这个部署的核心登录方式，不是可选插件。上游升级可能改变 wrapper 依赖的
+官方内部接口（`_set_auth_cookie`、`_clear_auth_cookie`、`_issue_session`、
+`_session_block`）或前端 nginx 配置。
 
-  | 层 | 机制 | 失败意味着 |
-  |---|---|---|
-  | 静态兼容 | `tests/spike/compat_check.py` | wrapper 依赖的官方内部接口变了 |
-  | 单元/API | 76 项 unittest | 路由/state/cookie/登录/诊断逻辑回归 |
-  | 启动自检 | `cas.config.loaded` + `/api/health` | 配置或依赖不满足 |
-  | 功能冒烟 | CI E2E + INSTALL 第 7 节手工验收 | 真实登录/登出链路有问题 |
-
-- **fail-closed**：启动自检失败时 wrapper 记 `cas.boot.dependencies_missing`
-  或 `cas.config.invalid`，CAS 路由返回 503，本地 `/login` 保持可用。
+- **验证失败 = 升级失败**：`compat_check.py` / 76 项测试 / CI 任一处失败，都
+  不允许继续部署。
+- **运行时不允许静默降级**：包内默认
+  `TURBO_EA_CAS_REQUIRED=true`。CAS 已启用但不可用时，官方 `/api/health`
+  返回 503，容器被标记为 **unhealthy**——这是部署失败的明确告警，不是可接受
+  的运行状态。本地 `/login` 仍保留，仅作为破窗入口。
+- 只有明确要一个纯本地登录实例时，才设置
+  `TURBO_EA_CAS_ENABLED=false`（kill switch）或 `TURBO_EA_CAS_REQUIRED=false`。
 
 ---
 
-## 1. 升级流程
+## 1. 合并上游
 
 ```bash
-# origin  = 你的仓库（netbuddy/turbo-ea）
+# origin   = 你的仓库（netbuddy/turbo-ea）
 # upstream = 官方仓库（vincentmakes/turbo-ea）
 
 git fetch upstream
@@ -52,30 +52,47 @@ diff frontend/nginx.conf deploy/cas/config/frontend-nginx.conf
 
 ---
 
-## 2. 一键验证
+## 2. 一键验证（硬门禁）
+
+在仓库 checkout 里直接运行：
 
 ```bash
-./deploy/cas/tools/verify-upgrade.sh ghcr.io/vincentmakes/turbo-ea/backend:<新TAG>
+./deploy/cas/tools/verify-upgrade.sh
+```
+
+脚本默认把**当前 checkout 的 `backend/app`** 挂载到官方镜像的 `/app/app`，
+测试的是你 fork 的最新源码，而不是只测已发布镜像。
+
+也可以显式指定：
+
+```bash
+# 测试另一个 checkout
+./deploy/cas/tools/verify-upgrade.sh --source /path/to/turbo-ea
+
+# 只测已发布镜像（升级前的 canary）
+./deploy/cas/tools/verify-upgrade.sh --image-only ghcr.io/vincentmakes/turbo-ea/backend:<TAG>
 ```
 
 脚本依次执行：
 
-1. 在新版本官方 backend 镜像内跑 `tests/spike/compat_check.py`；
-2. 在镜像内跑完整的 76 项单元/API 套件（无需环境变量）；
+1. `tests/spike/compat_check.py`：5 项内部接口检查，输出 JSON；
+2. 完整 76 项单元/API 套件（无需环境变量）；
 3. 检查前端 nginx 副本仍包含 marker 重定向、配置里没有旧变量
-   `TURBO_EA_CAS_SERVICE_URL`，并打印与官方 `frontend/nginx.conf` 的差异
-   供人工合并。
+   `TURBO_EA_CAS_SERVICE_URL`，并打印与官方 `frontend/nginx.conf` 的差异。
 
-脚本退出码非 0 时，不要继续上线。
+**任何一步失败，脚本以非 0 退出，并打印 `ADAPTATION REQUIRED`。此时不要部署，
+按第 6 节适配。**
 
 ---
 
-## 3. 四层机制详解
+## 3. 四层验证
 
 ### 3.1 静态兼容（compat_check.py）
 
 ```bash
-docker run --rm -v "$PWD/deploy/cas:/opt/cas:ro" \
+docker run --rm \
+  -v "$PWD/deploy/cas:/opt/cas:ro" \
+  -v "$PWD/backend/app:/app/app:ro" \
   ghcr.io/vincentmakes/turbo-ea/backend:<TAG> \
   python /opt/cas/tests/spike/compat_check.py
 ```
@@ -89,16 +106,14 @@ docker run --rm -v "$PWD/deploy/cas:/opt/cas:ro" \
    且 `_issue_session` 调用时能看到 patch；
 5. `_issue_session(request, response, user)` / `_session_block(user)` 签名未变。
 
-输出是 JSON 数组，最后一项 `ok:false` 就是失败点。
-
-**失败含义**：官方认证内部接口变了。CAS 会在启动时自动禁用（本地登录保留）；
-需要适配 `deploy/cas/src/turboea_cas/`，补测试，并把 CAS 包版本升到下一个
-`rN`。
+输出是 JSON 数组；任何一项 `ok:false` 都表示官方内部接口变了。
 
 ### 3.2 单元/API 套件
 
 ```bash
-docker run --rm -v "$PWD/deploy/cas:/opt/cas:ro" \
+docker run --rm \
+  -v "$PWD/deploy/cas:/opt/cas:ro" \
+  -v "$PWD/backend/app:/app/app:ro" \
   ghcr.io/vincentmakes/turbo-ea/backend:<TAG> \
   python -m unittest discover -s /opt/cas/tests -t /opt/cas
 ```
@@ -106,16 +121,15 @@ docker run --rm -v "$PWD/deploy/cas:/opt/cas:ro" \
 预期：
 
 ```text
-Ran 76 tests
+Ran 80 tests
 OK
 ```
 
 覆盖：配置派生/校验、固定回调路径、state/限流、Cookie、CAS-1/CAS-2 解析、
 本地账号匹配/无账号/停用/过期、错误页转义、诊断端点/页面、prefetch 忽略、
-重复 start 复用、前端 nginx 配置。CI 的 `CAS Tests` unit job 跑的是同一条
-命令（不带环境变量）。
+重复 start 复用、前端 nginx 配置、`TURBO_EA_CAS_REQUIRED` 健康门禁。
 
-### 3.3 启动自检
+### 3.3 启动自检与健康门禁
 
 部署后先看 backend 日志：
 
@@ -129,6 +143,7 @@ docker exec turboea-backend-1 grep 'cas.config.loaded' /app/data/logs/cas/cas.lo
 {
   "event": "cas.config.loaded",
   "available": true,
+  "required": true,
   "service_url": "http://<TURBO_EA_HOST>/api/v1/auth/cas/login.html",
   "service_path": "/api/v1/auth/cas/login.html",
   "log_raw": false,
@@ -141,16 +156,20 @@ docker exec turboea-backend-1 grep 'cas.config.loaded' /app/data/logs/cas/cas.lo
 ```bash
 docker exec turboea-backend-1 env | grep TURBO_EA_CAS_PUBLIC_URL
 curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1/api/health   # 200
+docker compose ps backend   # 必须是 healthy
 ```
 
-- `available:false`：先看 `errors`；常见是 `TURBO_EA_CAS_PUBLIC_URL` 带了路径，
-  或只设置了旧的 `TURBO_EA_CAS_SERVICE_URL`。
-- `missing_dependencies` 非空：按 3.1 处理。
+- `/api/health` 返回 **503** → CAS 已启用但不可用；这是部署失败，不是可接受
+  状态。先看 `cas.config.loaded.errors` / `cas.boot.dependencies_missing`，
+  修复后重建 backend。
+- `TURBO_EA_CAS_ENABLED=false`（主动 kill switch）时健康门禁不拦截；
+  这是运维主动关闭，不是升级结果。
 
 ### 3.4 功能冒烟 / E2E
 
 **自动**：CI 的 `CAS Tests` e2e job 会启动 Postgres + CAS 仿真器 + wrapper，
-验证正常登录、未知用户不建号、审计写入。
+并把 checkout 的 `backend/app` 挂载进 backend 容器，验证正常登录、未知用户
+不建号、审计写入。
 
 **手工**：按 `INSTALL.md` 第 7 节的 14 个场景。升级后至少跑：
 
@@ -185,14 +204,13 @@ cas.session.issued
 
 | Job | 内容 | 何时跑 |
 |---|---|---|
-| `unit` | 官方 backend 镜像内 76 项 | push `main`、PR、手动 |
-| `e2e` | Postgres + 仿真器真实登录 | 同上 |
+| `unit` | compat_check + 80 项，**checkout 源码**挂载进官方镜像 | push `main`、PR、手动 |
+| `e2e` | Postgres + 仿真器真实登录，backend 也挂载 checkout 源码 | 同上 |
 
-- push/PR 的路径过滤是 `deploy/cas/**` 和 workflow 本身。上游升级如果没改
-  这些路径，**不会自动触发**；升级后到 Actions → CAS Tests →
-  Run workflow 手动跑一次。
-- workflow 拉 `ghcr.io/vincentmakes/turbo-ea/backend:latest`，所以上游发布
-  新版本后，手动跑一次就是最早的兼容性预警。
+- 路径过滤包含 `deploy/cas/**`、`backend/app/**` 和 workflow 本身。上游升级
+  只要改了 `backend/app`，就会自动触发——这是硬门禁的一部分。
+- 镜像仍用 `ghcr.io/vincentmakes/turbo-ea/backend:latest` 提供依赖；被测试的
+  是 checkout 里的最新 `backend/app`。
 - 生产部署仍应在 `.env` 固定 `TURBO_EA_TAG`，不要跟 `latest`。
 
 ---
@@ -203,12 +221,14 @@ cas.session.issued
 
 - [ ] `git merge upstream/main` 完成，`deploy/cas` 无冲突
 - [ ] `diff frontend/nginx.conf deploy/cas/config/frontend-nginx.conf` 已合并
-- [ ] `tests/spike/compat_check.py` 全部 `ok:true`
-- [ ] 76 项 unittest `OK`
+- [ ] `./deploy/cas/tools/verify-upgrade.sh`（源码模式）通过：compat 5/5、
+      80 项 `OK`
 - [ ] 新镜像已 `docker pull`，旧镜像/旧 tag 仍保留可回滚
-- [ ] 启动日志 `cas.config.loaded`：`available:true`、`service_url` 正确、
-      `errors:[]`
-- [ ] `/api/health` 200，本地 `/login` 管理员可登录
+- [ ] `TURBO_EA_CAS_REQUIRED=true` 已设置
+- [ ] 启动日志 `cas.config.loaded`：`available:true`、`required:true`、
+      `service_url` 正确、`errors:[]`
+- [ ] `/api/health` 200，`docker compose ps backend` 为 healthy
+- [ ] 本地 `/login` 管理员可登录
 - [ ] CAS 正常用户可进入；未知用户回 `/login` 不建号
 - [ ] 停用/过期用户被拒绝
 - [ ] 登出写 `cas.logout` 且浏览器跳 KIAM
@@ -218,30 +238,35 @@ cas.session.issued
 
 ---
 
-## 6. 失败处置
+## 6. 验证失败后的适配流程
 
-| 失败 | 先看 | 处理 |
-|---|---|---|
-| `compat_check.py` 有 `ok:false` | JSON 里的 `check`/`error` | 官方内部接口变了；改 `src/turboea_cas/`，补测试，升 `rN` |
-| `available:false` | `cas.config.loaded.errors` | 修 `cas.env`（origin 不能带路径；不能只留旧变量） |
-| `missing_dependencies` 非空 | `cas.boot.dependencies_missing` | 同 compat_check；CAS 已自动禁用，本地登录不受影响 |
-| 登录 404 | 回调路径 | 只能是 `/api/v1/auth/cas/login.html`；KIAM 登记值必须一致 |
-| `state.invalid` | `cas.state.invalid` | 确认 `TURBO_EA_CAS_STATE_IN_SERVICE=false`；确认 Cookie 可用 |
-| `invalid_ticket` | `cas.validate.failed` + `cas_code` | 核对 service、ticket TTL、NTP、CAS-1/CAS-2 共享 |
-| 前端一直跳 CAS | marker / cookie | 查 `/login`、Cookie、frontend nginx 副本 |
-| 登出没跳 KIAM | `proxy_logout_url` | 查 `CAS_LOGOUT_URL` 与 `/api/v1/auth/sso/config` |
+验证失败不是"让 CAS 自己禁用"，而是**现在就改**：
 
-回滚：
+1. **定位**
+   - `compat_check.py` 看 JSON 里 `ok:false` 的 `check`/`error`；
+   - 测试失败看第一个 traceback，通常在 `src/turboea_cas/login.py` 或
+     `middleware.py`。
+2. **对比官方最新代码**
 
-```bash
-# 只关 CAS，保留本地登录
-# cas.env: TURBO_EA_CAS_ENABLED=false
-docker compose -f docker-compose.yml -f deploy/cas/config/docker-compose.cas.yml \
-  up -d --force-recreate backend
+   ```bash
+   git diff <CAS基线提交>..HEAD -- backend/app/api/v1/auth.py
+   git diff <CAS基线提交>..HEAD -- backend/app/main.py frontend/nginx.conf
+   ```
 
-# 完全回到官方 compose
-docker compose -f docker-compose.yml up -d --force-recreate backend frontend
-```
+   当前 CAS 基线是 `85a8700`（2.201.2 时期）；实际适配时以失败点为准。
+3. **改 wrapper**
+   - 认证内部函数/签名变化 → `src/turboea_cas/boot.py` 的 `_dependency_check`、
+     `login.py`、`cookies.py`、`middleware.py`；
+   - 前端 nginx 变化 → `config/frontend-nginx.conf`，保留 marker 块；
+   - 新配置/行为 → `config.py` + `cas.env.example` + 文档。
+4. **补测试**：在 `deploy/cas/tests/` 增加回归用例，确保同样的变化下次会被
+   门禁抓住。
+5. **重新验证**：`./deploy/cas/tools/verify-upgrade.sh`（源码模式）必须通过。
+6. **升 CAS 包版本**：`INSTALL.md` / `RELEASE-NOTES.md` 从 rN 升到 rN+1，
+   更新包名并重新打包（`tools/` 下没有打包脚本时按 `INSTALL.md` 第 1 节
+   的目录结构打）。
+
+适配完成前不要合并到 `main`、不要部署。
 
 ---
 
